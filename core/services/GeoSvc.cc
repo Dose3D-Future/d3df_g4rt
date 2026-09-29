@@ -518,7 +518,7 @@ void GeoSvc::WriteWorldToTFile() {
 ////////////////////////////////////////////////////////////////////////////////
 ///
 void GeoSvc::WritePatientToDicomCT(){
-  auto dicom_dir = GetOutputDir()+"/dicom/ct_dcm";
+  auto dicom_dir = GetDicomCtOutputDir();
   PatientGeometry::GetInstance()->ExportToDicomCT(dicom_dir);
 }
 
@@ -538,4 +538,40 @@ std::string GeoSvc::GetOutputDir() {
             "/"+Service<ConfigSvc>()->GetValue<std::string>("GeoSvc","GeoDir");
   IO::CreateDirIfNotExits(dir);
   return dir;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///
+std::string GeoSvc::GetDicomCtOutputDir() const {
+    return GetOutputDir() + "/dicom/ct_dcm";
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///
+void GeoSvc::WritePatientToRTStruct() {
+    if (!dynamic_cast<const D3DDetector*>(Patient())) {
+        WARN_GEO("GenerateRTStruct option is available only for D3DDetector. Skipping RT-Struct export.");
+        return;
+    }
+
+    INFO_GEO("Writing Patient / Cells to RT-Struct...");
+
+    std::vector<CellVoxelDescriptor> cells;
+    for (const auto* gc : m_scoring_components) {
+        if (!gc) continue;
+        for (const auto& cell : gc->GetCellsDescriptors()) {
+            cells.push_back({
+                cell.label,
+                cell.contourPoints,
+                cell.halfLength
+            });
+        }
+    }
+    INFO_GEO("Collected {} cells. Passing directly to DicomSvc...", cells.size());
+
+    auto ct_dir = GetDicomCtOutputDir();
+    auto rtstruct_dir = GetOutputDir() + "/dicom/rtstruct";
+
+    auto dicomSvc = Service<DicomSvc>();
+    dicomSvc->ExportCellsToRTStruct(ct_dir, cells, rtstruct_dir);
 }
