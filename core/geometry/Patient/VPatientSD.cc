@@ -2,6 +2,7 @@
 #include "VPatientSD.hh"
 #include "VPatient.hh"
 #include "Services.hh"
+#include <G4ThreeVector.hh>
 #include <string>
 #include "PatientTrackInfo.hh"
 #include "PrimaryParticleInfo.hh"

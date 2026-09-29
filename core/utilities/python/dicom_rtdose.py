@@ -1,3 +1,4 @@
+import copy
 import pydicom
 import numpy as np
 from pydicom.dataset import Dataset, FileMetaDataset
