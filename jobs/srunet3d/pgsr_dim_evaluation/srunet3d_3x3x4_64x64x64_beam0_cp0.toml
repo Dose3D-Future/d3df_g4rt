@@ -27,7 +27,7 @@ StoreRunInfo= false
 MinimalMode= true
 
 [DicomSvc]
-WindowPreset = "soft_tissue"
+WindowPreset = "d3df"
 
 [GeoSvc]
 BuildLinac = true

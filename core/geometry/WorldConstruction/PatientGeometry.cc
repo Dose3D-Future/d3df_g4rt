@@ -505,10 +505,10 @@ void PatientGeometry::ExportToDicomCT(const std::string& path_to_output_dir) con
     auto cfg = m_ctConfig;
     auto nav = CreateNavigator();
 
-    INFO_GEO("ExportToCsvCT [{}]: Resolution x={}, y={}, z={}",
+    INFO_GEO("ExportToDicomCT [{}]: Resolution x={}, y={}, z={}",
              cfg.name, cfg.xRes, cfg.yRes, cfg.zRes);
 
-    INFO_GEO("ExportToCsvCT [{}]: Path={}", cfg.name, path_to_output_dir);
+    INFO_GEO("ExportToDicomCT [{}]: Path={}", cfg.name, path_to_output_dir);
 
     std::vector<std::string> voxel_materials;
     voxel_materials.reserve(cfg.xRes * cfg.yRes * cfg.zRes);
