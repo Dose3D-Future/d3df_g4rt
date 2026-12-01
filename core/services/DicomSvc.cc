@@ -94,8 +94,7 @@ DicomSvc::DicomSvc(): Configurable("DicomSvc"){
 ////////////////////////////////////////////////////////////////////////////////
 ///
 void DicomSvc::Initialize(const std::string& planFileType){
-  
-                LOGSVC_INFO("DcmSvc","DicomSvc initalization...");
+  LOGSVC_INFO("DcmSvc","DicomSvc initalization...");
   if(planFileType == "dat")
     m_plan = std::make_unique<ICustomPlan>();
   else if(planFileType == "dcm")
@@ -107,19 +106,10 @@ void DicomSvc::Initialize(const std::string& planFileType){
   }
 
   InitDicomMetadata();
-  // TODO refacto the following as the context specific code...
-  //
-  // auto rtplanMlcReader = py::module::import("dicom_rtplan_mlc");
-  // auto beams_counter = rtplanMlcReader.attr("return_number_of_beams")(m_rtplan_file).cast<int>();
-  // 
-  //              LOGSVC_INFO("DcmSvc","Found #{} beams",beams_counter);
-  // for(int i=0; i<beams_counter;++i){
-  //   unsigned nCP = rtplanMlcReader.attr("return_number_of_controlpoints")(m_rtplan_file,i).cast<unsigned>();
-  //   m_rtplan_beam_n_control_points.emplace_back(nCP);
-  //   
-  //              LOGSVC_INFO("DcmSvc","Found #{} control poinst for {} beam",nCP,i);
-  // }
 }
+
+////////////////////////////////////////////////////////////////////////////////
+///
 void DicomSvc::InitDicomMetadata(){
     std::string patient_metadata_json_path =  Service<ConfigSvc>()->GetValue<std::string>("RunSvc", "PatientMetadataFile");
     if (!svc::checkIfFileExist(patient_metadata_json_path)) {
@@ -133,8 +123,6 @@ void DicomSvc::InitDicomMetadata(){
     std::string job_name_hash = hash_char<16>(job_name);
 
     std::string patient_description = Service<ConfigSvc>()->GetValue<std::string>("RunSvc", "StudyDescription");
-    if (patient_description.empty())
-      patient_description = "";
 
     std::ostringstream oss;
     CtTubeConfig geometry_config = Service<PatientGeometry>()->GetCtConfig();
@@ -193,14 +181,6 @@ double IDicomPlan::ReadJawPossition(const std::string& planFile, const std::stri
     G4Exception("IDicomPlan", "GetJawPossition", FatalErrorInArgument, "Wrong jaw name input given!");
 
   auto rtplanJawsReader = py::module::import("dicom_rtplan_jaws");
-  // auto beams_counter = rtplanJawsReader.attr("return_number_of_beams")(planFile);
-  // const int number_of_beams = beams_counter.cast<int>();
-  // auto controlpoints_counter = rtplanJawsReader.attr("return_number_of_controlpoints")(planFile, number_of_beams);
-  // const int number_of_controlpoints = controlpoints_counter.cast<int>();
-  // auto jaws_counter = rtplanJawsReader.attr("return_number_of_jaws")(planFile);
-  // const int number_of_jaws = jaws_counter.cast<int>();
-  // std::cout << "We have " << number_of_beams << " beams, " << number_of_controlpoints << " checkpoints and "
-  //           << number_of_jaws << " jaws." << std::endl;
   int jawIdx = 0; // X1
   if (jawName == "X2") jawIdx = 1;
   else if (jawName == "Y1") jawIdx = 2;
@@ -224,23 +204,6 @@ std::pair<double,double> IDicomPlan::ReadJawsAperture(const std::string& planFil
 
 ////////////////////////////////////////////////////////////////////////////////
 ///
-void IPlan::AcknowledgeJawsAperture(const std::string& side, const std::pair<double,double>& jawsAperture) const {
-  // TODO
-  // Check the Jaws type and verify if complete and correct information is read-in;
-  // if not, throw an exception
-}
-
-
-////////////////////////////////////////////////////////////////////////////////
-///
-void IPlan::AcknowledgeMlcPositioning(const std::string& side, const std::vector<G4double>& mlc_positioning) const {
-  // TODO
-  // Check the MLC type and verify if complete and correct information is read-in;
-  // if not, throw an exception
-}
-
-////////////////////////////////////////////////////////////////////////////////
-///
 std::vector<G4double> IDicomPlan::ReadMlcPositioning(const std::string& planFile, const std::string& side, int beamIdx, int controlpointIdx){
   LOGSVC_INFO("DcmSvc","Reading the MLC configuration from {}",planFile);
   LOGSVC_INFO("DcmSvc","Side: {}, beamIdx: {}, controlpointIdx: {}",side,beamIdx,controlpointIdx);
@@ -248,21 +211,14 @@ std::vector<G4double> IDicomPlan::ReadMlcPositioning(const std::string& planFile
     G4Exception("IDicomPlan", "GetMlcPositioning", FatalErrorInArgument, "Wrong input side given!");
   std::vector<G4double> mlcPositioning;
   auto rtplanMlcReader = py::module::import("dicom_rtplan_mlc");
-  // auto beams_counter = rtplanMlcReader.attr("return_number_of_beams")(planFile);
-  // const int number_of_beams = beams_counter.cast<int>();
-  // auto controlpoints_counter = rtplanMlcReader.attr("return_number_of_controlpoints")(planFile, number_of_beams);
-  // const int number_of_controlpoints = controlpoints_counter.cast<int>();
   auto leaves_counter = rtplanMlcReader.attr("return_number_of_leaves")(planFile);
   const int number_of_leaves = leaves_counter.cast<int>();
-  // std::cout << "We have " << number_of_beams << " beams, " << number_of_controlpoints << " checkpoints and "
-  //           << number_of_leaves << " leaves." << std::endl;
   auto leavesPositions = rtplanMlcReader.attr("return_possition")(planFile, side, beamIdx, controlpointIdx, number_of_leaves).cast<py::array_t<double>>();
   py::buffer_info acceser = leavesPositions.request();
   double *accesableLeavesPositions = (double *) acceser.ptr;
   for (int i = 0; i < acceser.size; i++) {
     mlcPositioning.emplace_back(accesableLeavesPositions[i]);
   }
-  AcknowledgeMlcPositioning(side, mlcPositioning);
   return std::move(mlcPositioning);
 }
 
@@ -297,7 +253,6 @@ double ICustomPlan::ReadJawPossition(const std::string& planFile, const std::str
   std::string x1,x2,y1,y2;
   while (std::getline(file, line)) {
     std::istringstream iss(line);
-    // Get the values as strings separated by a comma
     if (std::getline(iss, x1, ',') 
         && std::getline(iss, x2, ',') 
         && std::getline(iss, y1, ',')
@@ -339,7 +294,6 @@ std::pair<double,double> ICustomPlan::ReadJawsAperture(const std::string& planFi
       LOGSVC_ERROR("DcmSvc","ICustomPlan::ReadJawsAperture: Unknown side: {}", side);
       std::exit(EXIT_FAILURE);
   }
-  AcknowledgeJawsAperture(side,jawsSideAperture);
   return std::move(jawsSideAperture);
 }
 
@@ -391,7 +345,6 @@ std::vector<G4double> ICustomPlan::ReadMlcPositioning(const std::string& planFil
     }
   }
   file.close();
-  AcknowledgeMlcPositioning(side,side=="Y1" ? mlc_y1 : mlc_y2);
   return side=="Y1" ? std::move(mlc_y1) : std::move(mlc_y2);
 }
 
@@ -414,29 +367,16 @@ void DicomSvc::Configure() {
 ///
 double DicomSvc::GetRTPlanAngle(int current_beam, int current_controlpoint) const {
   auto rtplanAngleReader = py::module::import("dicom_rtplan_angle");
-  // Zakomentowane części kodu - na przyszłość przy większej ilości runów
-  // py::function beams_counter = rtplanAngleReader.attr("return_number_of_beams")(m_rtplan_file);
-  // int number_of_beams = beams_counter.cast<int>();
-  // py::function controlpoints_counter = rtplanAngleReader.attr("return_number_of_controlpoints")(m_rtplan_file, number_of_beams);
-  // int number_of_controlpoints = controlpoints_counter.cast<int>();
   auto angleInControlpoint = rtplanAngleReader.attr("return_angle_in_controlpoint")(m_rtplan_file, current_beam,
                                                                               current_controlpoint).cast<double>();
-  std::cout <<angleInControlpoint<< '\n';
   return angleInControlpoint;
 }
 ////////////////////////////////////////////////////////////////////////////////
 ///
 double DicomSvc::GetRTPlanDose(int current_beam, int current_controlpoint) const {
-
   auto rtplanDoseReader = py::module::import("dicom_rtplan_dose");
-  // Zakomentowane części kodu - na przyszłość przy większej ilości runów
-  // py::function beams_counter = rtplanDoseReader.attr("return_number_of_beams")(m_rtplan_file);
-  // int number_of_beams = beams_counter.cast<int>();
-  // py::function controlpoints_counter = rtplanDoseReader.attr("return_number_of_controlpoints")(m_rtplan_file, number_of_beams);
-  // int number_of_controlpoints = controlpoints_counter.cast<int>();
   auto doseInControlpoint = rtplanDoseReader.attr("return_dose_during_specified_controlpoint")(m_rtplan_file, current_beam,
                                                                                   current_controlpoint).cast<double>();
-  std::cout <<doseInControlpoint<< '\n';
   return doseInControlpoint;
 }
 
@@ -480,11 +420,9 @@ ControlPointConfig DicomSvc::GetControlPointConfig(int id, const std::string& pl
 ////////////////////////////////////////////////////////////////////////////////
 ///
 ControlPointConfig IDicomPlan::GetControlPointConfig(int id, const std::string& planFile){
-  // TODO
-  // extract from planFile, below is dummy mockup
   auto config = ControlPointConfig(id, 1000, 0.);
   config.PlanFile = planFile;
-  config.FieldType = "RTPlan"; // TODO FieldType::RTPlan;
+  config.FieldType = "RTPlan";
   config.FieldSizeA = 23.0; // Temp
   config.FieldSizeB = 35.0; // Temp 
   return std::move(config);
@@ -497,7 +435,7 @@ ControlPointConfig ICustomPlan::GetControlPointConfig(int id, const std::string&
   auto rotation = GetRotation(planFile);
   auto config = ControlPointConfig(id, nEvents, rotation);
   config.PlanFile = planFile;
-  config.FieldType = "CustomPlan"; // TODO FieldType::CustomPlan;
+  config.FieldType = "CustomPlan";
   config.FieldSizeA = 23.0; // Temp
   config.FieldSizeB = 35.0; // Temp 
   return std::move(config);
