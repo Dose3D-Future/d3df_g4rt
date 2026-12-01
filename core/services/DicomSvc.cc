@@ -398,7 +398,7 @@ std::vector<G4double> ICustomPlan::ReadMlcPositioning(const std::string& planFil
 ////////////////////////////////////////////////////////////////////////////////
 ///
 void DicomSvc::DefaultConfig(const std::string& unit) {
-  if (unit.compare("WindowPreset") == 0) thisConfig()->SetTValue<std::string>(unit, std::string("soft_tissue"));
+  if (unit.compare("WindowPreset") == 0) thisConfig()->SetTValue<std::string>(unit, std::string("d3df"));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
