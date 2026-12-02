@@ -26,6 +26,9 @@ StorePrimaries = false
 StoreRunInfo= false
 MinimalMode= true
 
+[DicomSvc]
+WindowPreset = "d3df"
+
 [GeoSvc]
 BuildLinac = true
 BuildPatient = true
