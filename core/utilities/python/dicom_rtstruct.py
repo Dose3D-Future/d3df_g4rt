@@ -19,20 +19,20 @@ class RtStructSvc:
 
     @classmethod
     def set_output_path(cls, output_path):
-        cls.__output_path = output_path
-        if cls.__output_path[-1] != "/":
-            cls.__output_path = cls.__output_path + "/"
-        os.makedirs(cls.__output_path, exist_ok=True)
-        print(f"RT-Struct Output was set to: {output_path}")
+        if not output_path:
+            raise ValueError("output_path cannot be empty")
+        path = Path(output_path)
+        path.mkdir(parents=True, exist_ok=True)
+        cls.__output_path = str(path)
+        print(f"RT-Struct Output was set to: {cls.__output_path}")
 
     @classmethod
     def set_project_path(cls, project_path):
-        cls.__project_path = project_path
-        if cls.__project_path[-1] != "/":
-            cls.__project_path = cls.__project_path + "/"
-        os.makedirs(cls.__project_path, exist_ok=True)
-        print(f"RT-Struct Project root was set to: {project_path}")
-
+        path = Path(project_path)
+        path.mkdir(parents=True, exist_ok=True)
+        cls.__project_path = str(path)
+        print(f"RT-Struct Project root was set to: {cls.__project_path}")
+        
     def create_rtstruct_from_cells(self, dicom_metadata: Dataset, ct_series_path: str, cells_list: list):
         print("Starting RT-Struct creation...")
 
@@ -66,7 +66,7 @@ class RtStructSvc:
         ds.SOPClassUID = ds.file_meta.MediaStorageSOPClassUID
         ds.SOPInstanceUID = ds.file_meta.MediaStorageSOPInstanceUID
         ds.Modality = "RTSTRUCT"
-        ds.StructureSetLabel = "D3DF_CELLS"
+        ds.StructureSetLabel = "CT_Cube"
         ds.StructureSetName = "SensitiveCells"
 
         now = datetime.datetime.now()
@@ -189,7 +189,7 @@ class RtStructSvc:
         ext_ss_roi = Dataset()
         ext_ss_roi.ROINumber = ext_roi_num
         ext_ss_roi.ReferencedFrameOfReferenceUID = ref_fo_r.FrameOfReferenceUID
-        ext_ss_roi.ROIName = "EXTERNAL"
+        ext_ss_roi.ROIName = "BODY"
         ext_ss_roi.ROIGenerationAlgorithm = "AUTOMATIC"
         ds.StructureSetROISequence.append(ext_ss_roi)
 

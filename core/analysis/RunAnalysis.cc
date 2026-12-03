@@ -67,7 +67,8 @@ void RunAnalysis::EndOfRun(const G4Run* runPtr){
         m_csv_run_analysis->WriteDoseToCsv(runPtr);
         if(Service<ConfigSvc>()->GetValue<bool>("RunSvc", "WriteFieldMaskToCsv"))
             m_csv_run_analysis->WriteFieldMaskToCsv(runPtr);
-        if(Service<ConfigSvc>()->GetValue<bool>("RunSvc", "GenerateCT"))
+        if(Service<ConfigSvc>()->GetValue<bool>("RunSvc", "GenerateCT") &&
+           Service<ConfigSvc>()->GetValue<bool>("RunSvc", "GenerateRTDose"))
             PatientGeometry::GetInstance()->ExportDoseToCsvCT(runPtr);
     }
 

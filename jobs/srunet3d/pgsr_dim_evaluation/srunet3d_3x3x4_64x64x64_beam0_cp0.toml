@@ -14,6 +14,8 @@ Physics = "LowE_Penelope" #  "LowE_Livermore" "LowE_Penelope" "emstandard_opt3"
 
 GenerateCT = true 
 GenerateRTStruct = true
+GenerateRTDose = true
+
 PrimariesAnalysis = false
 NTupleAnalysis = true
 RunAnalysis = true
