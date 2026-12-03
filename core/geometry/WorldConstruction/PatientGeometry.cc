@@ -580,11 +580,11 @@ void PatientGeometry::ExportToDicomCT(const std::string& path_to_output_dir) con
 ///     - Complexity: O(1) average lookup per CT voxel.
 ///     - Yields precise, local mapping alongside structural IDs (IdX, IdY, IdZ)
 ///       and scaling factors (FSF, ASF).
-/// - Cell Lookup (Sparse, Coarse Resolution):
-///   Stored in a flat linear vector (`cellHits`).
-///   For each CT voxel, candidates are filtered using an axis-aligned boundary
-///   window given by the actual cell half sizes. The closest match
-///   by Euclidean distance is selected.
+/// - Cell Lookup (Shape-Independent, O(1) per CT voxel):
+///   Uses `CellVoxelDescriptor` from `GeoSvc::GetCellsDescriptors(false)` (the
+///   same descriptor mechanism used for RT-Struct generation) to map every
+///   voxel belonging to a cell into `cellLookupMap` keyed by `SpatialKey`.
+///   This avoids hardcoded shape/size assumptions and linear cell searches.
 ///
 /// ======= Coordinate system =======
 /// - All coordinates are in global Geant4 space
@@ -611,14 +611,6 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
 
     auto metaDataFile = outDir + "/" + planName + "_ct_series_metadata.csv";
     WriteCtMetadata(metaDataFile, cfg);
-
-    const auto* detector = dynamic_cast<const D3DDetector*>(m_patient);
-    const auto* patientBox = detector ? nullptr : dynamic_cast<const G4Box*>(
-        m_patient->GetPhysicalVolume()->GetLogicalVolume()->GetSolid());
-    const G4ThreeVector cellHalfSize = detector ? D3DCell::SIZE / 2.0 :
-        patientBox ? G4ThreeVector(patientBox->GetXHalfLength(),
-                                  patientBox->GetYHalfLength(),
-                                  patientBox->GetZHalfLength()) : G4ThreeVector();
 
     // CT centres in [lower, upper); shared source boundaries belong to one voxel.
     auto ctIndexAtBoundary = [](double boundary, double init, double step, int count) {
@@ -647,8 +639,39 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
         }
     };
 
+    const auto cellDescriptors = Service<GeoSvc>()->GetCellsDescriptors(false);
+    std::unordered_map<std::string, const CellVoxelDescriptor*> descriptorByLabel;
+    descriptorByLabel.reserve(cellDescriptors.size());
+    for (const auto& desc : cellDescriptors) {
+        descriptorByLabel[desc.label] = &desc;
+    }
+
+    auto mapBoxToGrid = [&](std::unordered_map<SpatialKey, const VoxelHit*, SpatialKeyHasher>& targetMap,
+                            const G4ThreeVector& centre,
+                            const G4ThreeVector& halfSize,
+                            const VoxelHit* hit) {
+        const auto lower = centre - halfSize;
+        const auto upper = centre + halfSize;
+        const int xBegin = ctIndexAtBoundary(lower.x(), cfg.initX, cfg.sizeX, cfg.xRes);
+        const int xEnd = ctIndexAtBoundary(upper.x(), cfg.initX, cfg.sizeX, cfg.xRes);
+        const int yBegin = ctIndexAtBoundary(lower.y(), cfg.initY, cfg.sizeY, cfg.yRes);
+        const int yEnd = ctIndexAtBoundary(upper.y(), cfg.initY, cfg.sizeY, cfg.yRes);
+        const int zBegin = ctIndexAtBoundary(lower.z(), cfg.initZ, cfg.sizeZ, cfg.zRes);
+        const int zEnd = ctIndexAtBoundary(upper.z(), cfg.initZ, cfg.sizeZ, cfg.zRes);
+
+        for (int i = xBegin; i < xEnd; ++i) {
+            for (int j = yBegin; j < yEnd; ++j) {
+                for (int k = zBegin; k < zEnd; ++k) {
+                    targetMap[SpatialKey(i, j, k)] = hit;
+                }
+            }
+        }
+    };
+
     std::unordered_map<SpatialKey, const VoxelHit*, SpatialKeyHasher> voxelLookupMap;
-    std::vector<const VoxelHit*> cellHits;
+    std::unordered_map<SpatialKey, const VoxelHit*, SpatialKeyHasher> cellLookupMap;
+    std::unordered_map<std::string, const VoxelHit*> cellHitsByLabel;
+    std::vector<std::pair<std::string, const VoxelHit*>> unlabeledCellHits;
 
     for (auto& sm : scoring_maps) {
         for (auto& scoring : sm.second) {
@@ -657,12 +680,9 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
 
                 if (scoring.first == Scoring::Type::Voxel) {
                     G4ThreeVector halfSize;
-                    if (detector) {
-                        const auto& sourceCfg = detector->GetConfig();
-                        halfSize = G4ThreeVector(
-                            cellHalfSize.x() / sourceCfg.m_cell_nX_voxels,
-                            cellHalfSize.y() / sourceCfg.m_cell_nY_voxels,
-                            cellHalfSize.z() / sourceCfg.m_cell_nZ_voxels);
+                    auto descIt = descriptorByLabel.find(hit_data.GetLabel());
+                    if (descIt != descriptorByLabel.end()) {
+                        halfSize = descIt->second->halfLength;
                     } else {
                         const auto* sd = m_patient->GetSD();
                         const auto* sv = sd ? sd->GetRunCollectionReferenceScoringVolume(sm.first, true) : nullptr;
@@ -673,31 +693,48 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
                                                  sv->GetSizeY() / (2.0 * sv->m_nVoxelsY),
                                                  sv->GetSizeZ() / (2.0 * sv->m_nVoxelsZ));
                     }
-                    const auto lower = hit_data.GetCentre() - halfSize;
-                    const auto upper = hit_data.GetCentre() + halfSize;
-                    const int xBegin = ctIndexAtBoundary(lower.x(), cfg.initX, cfg.sizeX, cfg.xRes);
-                    const int xEnd = ctIndexAtBoundary(upper.x(), cfg.initX, cfg.sizeX, cfg.xRes);
-                    const int yBegin = ctIndexAtBoundary(lower.y(), cfg.initY, cfg.sizeY, cfg.yRes);
-                    const int yEnd = ctIndexAtBoundary(upper.y(), cfg.initY, cfg.sizeY, cfg.yRes);
-                    const int zBegin = ctIndexAtBoundary(lower.z(), cfg.initZ, cfg.sizeZ, cfg.zRes);
-                    const int zEnd = ctIndexAtBoundary(upper.z(), cfg.initZ, cfg.sizeZ, cfg.zRes);
-
-                    for (int i = xBegin; i < xEnd; ++i) {
-                        for (int j = yBegin; j < yEnd; ++j) {
-                            for (int k = zBegin; k < zEnd; ++k) {
-                                voxelLookupMap[SpatialKey(i, j, k)] = &hit_data;
-                            }
-                        }
-                    }
+                    mapBoxToGrid(voxelLookupMap, hit_data.GetCentre(), halfSize, &hit_data);
                 }
                 else if (scoring.first == Scoring::Type::Cell) {
-                    cellHits.push_back(&hit_data);
+                    if (!hit_data.GetLabel().empty()) {
+                        cellHitsByLabel[hit_data.GetLabel()] = &hit_data;
+                    } else {
+                        unlabeledCellHits.emplace_back(sm.first, &hit_data);
+                    }
                 }
             }
         }
     }
+
+    for (const auto& desc : cellDescriptors) {
+        auto hitIt = cellHitsByLabel.find(desc.label);
+        if (hitIt == cellHitsByLabel.end()) continue;
+        for (const auto& pt : desc.contourPoints) {
+            mapBoxToGrid(cellLookupMap, pt, desc.halfLength, hitIt->second);
+        }
+    }
+
+    for (const auto& [runCollName, hit] : unlabeledCellHits) {
+        const auto* sd = m_patient->GetSD();
+        const auto* sv = sd ? sd->GetRunCollectionReferenceScoringVolume(runCollName, false) : nullptr;
+        if (sv && sv->m_nVoxelsX > 0 && sv->m_nVoxelsY > 0 && sv->m_nVoxelsZ > 0) {
+            const G4ThreeVector halfSize(sv->GetSizeX() / (2.0 * sv->m_nVoxelsX),
+                                         sv->GetSizeY() / (2.0 * sv->m_nVoxelsY),
+                                         sv->GetSizeZ() / (2.0 * sv->m_nVoxelsZ));
+            for (const auto& pt : sv->GetVoxelsCenters()) {
+                mapBoxToGrid(cellLookupMap, pt, halfSize, hit);
+            }
+        } else if (const auto* patientBox = dynamic_cast<const G4Box*>(
+                       m_patient->GetPhysicalVolume()->GetLogicalVolume()->GetSolid())) {
+            const G4ThreeVector halfSize(patientBox->GetXHalfLength(),
+                                         patientBox->GetYHalfLength(),
+                                         patientBox->GetZHalfLength());
+            mapBoxToGrid(cellLookupMap, hit->GetCentre(), halfSize, hit);
+        }
+    }
+
     RUNSVC_INFO("VoxelLookupMap size = {}", voxelLookupMap.size());
-    RUNSVC_INFO("CellHits vector size = {}", cellHits.size());
+    RUNSVC_INFO("CellLookupMap size = {}", cellLookupMap.size());
 
     // OUTPUT FILES
     std::string doseFileAbsPath = outDir + "/" + planName + "_ct_dose.csv";
@@ -735,21 +772,9 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
             asf = hit->GetAngleScalingFactor();
         }
 
-        double bestDist2 = std::numeric_limits<double>::max();
-        for (const auto* hit : cellHits) {
-            double dx = hit->GetCentre().x() - pos.x();
-            double dy = hit->GetCentre().y() - pos.y();
-            double dz = hit->GetCentre().z() - pos.z();
-
-            if (dx <= cellHalfSize.x() && dx > -cellHalfSize.x()
-             && dy <= cellHalfSize.y() && dy > -cellHalfSize.y()
-             && dz <= cellHalfSize.z() && dz > -cellHalfSize.z()) {
-                double d2 = dx*dx + dy*dy + dz*dz;
-                if (d2 < bestDist2) {
-                    bestDist2 = d2;
-                    doseCell = hit->GetDose();
-                }
-            }
+        auto cellIt = cellLookupMap.find(searchKey);
+        if (cellIt != cellLookupMap.end()) {
+            doseCell = cellIt->second->GetDose();
         }
 
         doseFile << pos.x() << "," << pos.y() << "," << pos.z()
