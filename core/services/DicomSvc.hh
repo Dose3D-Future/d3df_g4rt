@@ -71,6 +71,20 @@ class ICustomPlan : public IPlan {
 
 ////////////////////////////////////////////////////////////////////////////////
 ///
+class IRtStructSvc {
+  public:
+    IRtStructSvc();
+    ~IRtStructSvc();
+    void set_paths(const std::string& output_path) const;
+    void create_rtstruct(const py::object& dicom_metadata,
+                         const std::string& ct_series_path,
+                         const std::vector<CellVoxelDescriptor>& cells) const;
+  private:
+    class Impl;
+    std::unique_ptr<Impl> m_impl;
+};
+////////////////////////////////////////////////////////////////////////////////
+///
 class DicomSvc : public Configurable{
   private:
     /// \brief The full path the RT-Plan file
@@ -98,6 +112,8 @@ class DicomSvc : public Configurable{
     DicomSvc(DicomSvc &&) = delete;
     DicomSvc &operator=(DicomSvc &&) = delete;
 
+    ///
+    IRtStructSvc m_rtstruct_svc;
     ///
     ICtSvc m_ct_svc;
 
@@ -153,6 +169,10 @@ class DicomSvc : public Configurable{
     ///
     void ExportPatientToCT(const CtTubeConfig& cfg, const std::vector<std::string>& voxel_materials,const std::string& output_path) const;
 
+    ///
+    void ExportCellsToRTStruct(const std::string& ct_series_path, 
+                               const std::vector<CellVoxelDescriptor>& cells,                         
+                               const std::string& output_path) const;
     ///
     static ControlPointConfig GetControlPointConfig(int id, const std::string& planFile);
 

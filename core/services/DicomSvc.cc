@@ -4,7 +4,9 @@
 #include "Services.hh"
 #include "Configurable.hh"
 #include "PatientGeometry.hh"
+#include "WorldConstruction.hh"
 
+#include <pybind11/cast.h>
 #include <pybind11/embed.h>
 #include <pybind11/stl.h>
 #include <pybind11/numpy.h>
@@ -359,10 +361,76 @@ void DicomSvc::DefaultConfig(const std::string& unit) {
 void DicomSvc::Configure() {
   DefineUnit<std::string>("WindowPreset");
 
-  Configurable::DefaultConfig();  // setup the default configuration for all defined parameters
-
+  Configurable::DefaultConfig();
 }
 
+class IRtStructSvc::Impl {
+public:
+    Impl()
+        : m_py_rtstruct(py::reinterpret_borrow<py::object>(
+              py::module::import("dicom_rtstruct").attr("RtStructSvc")().ptr())){}
+
+    ~Impl() {
+        m_py_rtstruct.release();
+    }
+
+    void set_paths(const std::string& output_path) const {
+        m_py_rtstruct.attr("set_output_path")(output_path);
+        m_py_rtstruct.attr("set_project_path")(PROJECT_DATA_PATH);
+    }
+
+    void create_rtstruct(const py::object& dicom_metadata,
+                         const std::string& ct_series_path,
+                         const std::vector<CellVoxelDescriptor>& cells) const {
+        py::list py_cells;
+
+        for(const auto& cell : cells){
+          py::dict cell_dict;
+          cell_dict["label"] = cell.label;
+
+          cell_dict["halflength"] = py::make_tuple(
+            cell.halfLength.x(),
+            cell.halfLength.y(),
+            cell.halfLength.z()
+          );
+          py::list py_centers;
+          for(const auto& pt: cell.contourPoints){
+            py_centers.append(py::make_tuple(pt.x(), pt.y(), pt.z()));
+          }
+          cell_dict["contourPoints"] = py_centers;
+
+          py_cells.append(cell_dict);
+        }
+        m_py_rtstruct.attr("create_rtstruct_from_cells")(dicom_metadata, ct_series_path, py_cells);
+    }
+
+  private:
+      py::object m_py_rtstruct;
+  };
+
+IRtStructSvc::IRtStructSvc()
+    : m_impl(std::make_unique<Impl>())
+{}
+
+IRtStructSvc::~IRtStructSvc() = default;
+
+void IRtStructSvc::set_paths(const std::string& output_path) const {
+    m_impl->set_paths(output_path);
+}
+
+void IRtStructSvc::create_rtstruct(const py::object& dicom_metadata,
+                                   const std::string& ct_series_path,
+                                   const std::vector<CellVoxelDescriptor>& cells) const {
+    m_impl->create_rtstruct(dicom_metadata, ct_series_path, cells);
+}
+////////////////////////////////////////////////////////////////////////////////
+///
+void DicomSvc::ExportCellsToRTStruct(const std::string& ct_series_path,
+                           const std::vector<CellVoxelDescriptor>& cells,
+                           const std::string& output_path) const {
+    m_rtstruct_svc.set_paths(output_path);
+    m_rtstruct_svc.create_rtstruct(m_dicom_metadata, ct_series_path, cells);
+}
 ////////////////////////////////////////////////////////////////////////////////
 ///
 double DicomSvc::GetRTPlanAngle(int current_beam, int current_controlpoint) const {

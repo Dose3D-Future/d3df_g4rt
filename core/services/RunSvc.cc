@@ -113,6 +113,8 @@ void RunSvc::Configure() {
 
   // DICOM OUTPUT MANAGEMENT
   DefineUnit<bool>("GenerateCT");
+  DefineUnit<bool>("GenerateRTStruct");
+  DefineUnit<bool>("GenerateRTDose");
 
   DefineUnit<std::string>("OutputDir");
 
@@ -226,6 +228,8 @@ void RunSvc::DefaultConfig(const std::string& unit) {
   if (unit.compare("WriteFieldMaskToCsv") == 0) thisConfig()->SetTValue<bool>(unit, false);
 
   if (unit.compare("GenerateCT") == 0) thisConfig()->SetTValue<bool>(unit, false);
+  if (unit.compare("GenerateRTStruct") == 0) thisConfig()->SetTValue<bool>(unit, false);
+  if (unit.compare("GenerateRTDose") == 0) thisConfig()->SetTValue<bool>(unit, false);
 
   if (unit.compare("OutputDir") == 0) thisConfig()->SetTValue<std::string>(unit, std::string());
 }
@@ -607,9 +611,15 @@ void RunSvc::WriteGeometryData() const {
   geoSvc->WriteWorldToTFile();
   geoSvc->WriteScoringComponentsPositioningToCsv();
   geoSvc->WriteScoringComponentsPositioningToTFile(); // TODO
-  if(thisConfig()->GetValue<bool>("GenerateCT"))
+  const bool generate_ct = thisConfig()->GetValue<bool>("GenerateCT");
+  const bool generate_rtstruct = thisConfig()->GetValue<bool>("GenerateRTStruct");
+  if(generate_ct)
     geoSvc->WritePatientToDicomCT();
-
+  if(generate_rtstruct){
+    if(!generate_ct)
+      geoSvc->WritePatientToDicomCT();
+    geoSvc->WritePatientToRTStruct();
+  }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
