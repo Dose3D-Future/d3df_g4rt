@@ -93,6 +93,13 @@ target_link_libraries(${PROJECT_NAME} PRIVATE IAEA ConfigSvc ${Geant4_LIBRARIES}
 set(${PROJECT_NAME}_INCLUDE_DIRS ${HEADERS_DIR} CACHE INTERNAL "${PROJECT_NAME}: Include Directories" FORCE)
 
 
+#----------------------------------------------------------------------------
+# Services utility tests
+set(TESTNAME ServicesTest)
+add_executable(${TESTNAME} ${PROJECT_SOURCE_DIR}/tests/ServicesTest.cc)
+target_link_libraries(${TESTNAME} Core gtest gtest_main dl)
+gtest_discover_tests(${TESTNAME})
+
 # #----------------------------------------------------------------------------
 # set(TESTNAME LogServiceTest)
 # add_executable(${TESTNAME} ${PROJECT_SOURCE_DIR}/services/log/test/LogSvcTest.cc)
