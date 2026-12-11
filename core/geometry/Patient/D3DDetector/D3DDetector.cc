@@ -7,6 +7,7 @@
 #include "G4SubtractionSolid.hh"
 #include "G4ProductionCuts.hh"
 #include "Services.hh"
+#include "Types.hh"
 #include "toml.hh"
 #include "CADMesh.hh"
 #include <vector>
@@ -389,8 +390,8 @@ void D3DDetector::ExportToGateCsv(const std::string& path_to_out_dir) const {
 
 ////////////////////////////////////////////////////////////////////////////////
 ///
-std::vector<CellVoxelDescriptor> D3DDetector::GetCellsDescriptors(bool outerShellOnly) const {
-  std::vector<CellVoxelDescriptor> descriptors;
+std::vector<VoxelSetDescriptor> D3DDetector::GetCellsDescriptors(VoxelSelection voxelSelection) const {
+  std::vector<VoxelSetDescriptor> descriptors;
 
   auto run_collections = ControlPoint::GetRunCollectionNames();
   if (run_collections.empty()) {
@@ -408,10 +409,10 @@ std::vector<CellVoxelDescriptor> D3DDetector::GetCellsDescriptors(bool outerShel
     auto* sv = patient_sd->GetRunCollectionReferenceScoringVolume(run_collection);
     if (!sv) continue;
 
-    CellVoxelDescriptor desc;
+    VoxelSetDescriptor desc;
     desc.label = cell->GetName();
-    desc.contourPoints = outerShellOnly ? sv->GetOuterShellVoxelsCenters() : sv->GetVoxelsCenters();
-    desc.halfLength = G4ThreeVector(
+    desc.referencePoints = voxelSelection == VoxelSelection::OuterShell ? sv->GetOuterShellVoxelsCenters() : sv->GetVoxelsCenters();
+    desc.halfExtent = G4ThreeVector(
       (sv->GetSizeX() / sv->m_nVoxelsX) / 2.0,
       (sv->GetSizeY() / sv->m_nVoxelsY) / 2.0,
       (sv->GetSizeZ() / sv->m_nVoxelsZ) / 2.0

@@ -117,7 +117,7 @@ class GeoSvc : public TomlConfigurable{
   void RegisterScoringComponent(const GeoComponet *element);
 
   ///
-  std::vector<CellVoxelDescriptor> GetCellsDescriptors(bool outerShellOnly = true) const;
+  std::vector<VoxelSetDescriptor> GetCellsDescriptors(VoxelSelection = VoxelSelection::OuterShell) const;
 
   ///
   void PerformDefaultExport();

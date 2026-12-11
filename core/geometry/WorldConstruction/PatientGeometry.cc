@@ -581,7 +581,7 @@ void PatientGeometry::ExportToDicomCT(const std::string& path_to_output_dir) con
 ///     - Yields precise, local mapping alongside structural IDs (IdX, IdY, IdZ)
 ///       and scaling factors (FSF, ASF).
 /// - Cell Lookup (Shape-Independent, O(1) per CT voxel):
-///   Uses `CellVoxelDescriptor` from `GeoSvc::GetCellsDescriptors(false)` (the
+///   Uses `VoxelSetDescriptor` from `GeoSvc::GetCellsDescriptors(VoxelSelection::All)` (the
 ///   same descriptor mechanism used for RT-Struct generation) to map every
 ///   voxel belonging to a cell into `cellLookupMap` keyed by `SpatialKey`.
 ///   This avoids hardcoded shape/size assumptions and linear cell searches.
@@ -639,10 +639,10 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
         }
     };
 
-    const auto cellDescriptors = Service<GeoSvc>()->GetCellsDescriptors(false);
-    std::unordered_map<std::string, const CellVoxelDescriptor*> descriptorByLabel;
-    descriptorByLabel.reserve(cellDescriptors.size());
-    for (const auto& desc : cellDescriptors) {
+    const auto voxelDescriptors = Service<GeoSvc>()->GetCellsDescriptors(VoxelSelection::All);
+    std::unordered_map<std::string, const VoxelSetDescriptor*> descriptorByLabel;
+    descriptorByLabel.reserve(voxelDescriptors.size());
+    for (const auto& desc : voxelDescriptors) {
         descriptorByLabel[desc.label] = &desc;
     }
 
@@ -682,7 +682,7 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
                     G4ThreeVector halfSize;
                     auto descIt = descriptorByLabel.find(hit_data.GetLabel());
                     if (descIt != descriptorByLabel.end()) {
-                        halfSize = descIt->second->halfLength;
+                        halfSize = descIt->second->halfExtent;
                     } else {
                         const auto* sd = m_patient->GetSD();
                         const auto* sv = sd ? sd->GetRunCollectionReferenceScoringVolume(sm.first, true) : nullptr;
@@ -706,11 +706,11 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
         }
     }
 
-    for (const auto& desc : cellDescriptors) {
+    for (const auto& desc : voxelDescriptors) {
         auto hitIt = cellHitsByLabel.find(desc.label);
         if (hitIt == cellHitsByLabel.end()) continue;
-        for (const auto& pt : desc.contourPoints) {
-            mapBoxToGrid(cellLookupMap, pt, desc.halfLength, hitIt->second);
+        for (const auto& pt : desc.referencePoints) {
+            mapBoxToGrid(cellLookupMap, pt, desc.halfExtent, hitIt->second);
         }
     }
 
