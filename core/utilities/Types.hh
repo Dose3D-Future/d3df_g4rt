@@ -46,6 +46,20 @@ enum class EMlcModel {
   Simplified
 };
 
+////////////////////////////////////////////////////////////////////////////////
+///
+enum class VoxelSelection {
+  All,
+  OuterShell
+};
+
+////////////////////////////////////////////////////////////////////////////////
+///
+struct VoxelSetDescriptor {
+    std::string label;
+    std::vector<G4ThreeVector> referencePoints;
+    G4ThreeVector halfExtent;
+};
 
 ////////////////////////////////////////////////////////////////////////////////
 ///
@@ -68,6 +82,9 @@ class GeoComponet {
     virtual void ExportVoxelPositioningToCsv(const std::string& path_to_output_dir) const {};
     virtual void ExportPositioningToTFile(const std::string& path_to_output_dir) const = 0;
     virtual void ExportToGateCsv(const std::string& path_to_output_dir) const {};
+    virtual std::vector<VoxelSetDescriptor> GetCellsDescriptors(VoxelSelection = VoxelSelection::OuterShell) const {
+        return {};
+    }
 };
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -383,6 +383,20 @@ void GeoSvc::RegisterScoringComponent(const GeoComponet *element){
 
 ////////////////////////////////////////////////////////////////////////////////
 ///
+std::vector<VoxelSetDescriptor> GeoSvc::GetCellsDescriptors(VoxelSelection voxelSelection) const {
+  std::vector<VoxelSetDescriptor> cells;
+  for (const auto* gc : m_scoring_components) {
+    if (!gc) continue;
+    auto voxelDescriptors = gc->GetCellsDescriptors(voxelSelection);
+    cells.insert(cells.end(),
+                 std::make_move_iterator(voxelDescriptors.begin()),
+                 std::make_move_iterator(voxelDescriptors.end()));
+  }
+  return cells;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///
 void GeoSvc::PerformDefaultExport() {
   WriteWorldToTFile();
 }
