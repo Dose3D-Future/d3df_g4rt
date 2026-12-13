@@ -1,0 +1,225 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "D3DF Cross-Service Configuration Rules",
+  "description": "Cross-section and cross-service validation rules derived from RunSvc, GeoSvc, PatientGeometry, and PrimaryGenerationAction.",
+
+  "definitions": {
+    "require_phsp_input_when_beam_type_iaea": {
+      "description": "When RunSvc.BeamType is 'IAEA', RunSvc.PhspInputFileName must be provided (PrimaryGenerationAction::ConfigurePrimaryGenerator).",
+      "if": {
+        "properties": {
+          "RunSvc": {
+            "type": "object",
+            "properties": {
+              "BeamType": { "const": "IAEA" }
+            },
+            "required": ["BeamType"]
+          }
+        },
+        "required": ["RunSvc"]
+      },
+      "then": {
+        "properties": {
+          "RunSvc": {
+            "required": ["PhspInputFileName"]
+          }
+        }
+      }
+    },
+
+    "require_gps_mac_when_beam_type_gps_or_ion": {
+      "description": "When RunSvc.BeamType is 'gps' or 'ion', RunSvc.GpsMacFileName must be provided (RunSvc::FullSimulationMode / PrimaryGenerationAction).",
+      "if": {
+        "properties": {
+          "RunSvc": {
+            "type": "object",
+            "properties": {
+              "BeamType": { "enum": ["gps", "ion"] }
+            },
+            "required": ["BeamType"]
+          }
+        },
+        "required": ["RunSvc"]
+      },
+      "then": {
+        "properties": {
+          "RunSvc": {
+            "required": ["GpsMacFileName"]
+          }
+        }
+      }
+    },
+
+    "require_patient_geometry_when_build_patient_enabled": {
+      "description": "When GeoSvc.BuildPatient is true, the PatientGeometry section is required (WorldConstruction).",
+      "if": {
+        "properties": {
+          "GeoSvc": {
+            "type": "object",
+            "properties": {
+              "BuildPatient": { "const": true }
+            },
+            "required": ["BuildPatient"]
+          }
+        },
+        "required": ["GeoSvc"]
+      },
+      "then": {
+        "required": ["PatientGeometry"]
+      }
+    },
+
+    "require_water_phantom_detector_when_type_water_phantom": {
+      "description": "When PatientGeometry.Type is 'WaterPhantom' without an external ConfigFile, WaterPhantom_Detector is required.",
+      "if": {
+        "properties": {
+          "PatientGeometry": {
+            "type": "object",
+            "properties": {
+              "Type": { "const": "WaterPhantom" }
+            },
+            "required": ["Type"],
+            "not": {
+              "properties": {
+                "ConfigFile": { "type": "string", "minLength": 1, "not": { "const": "None" } }
+              },
+              "required": ["ConfigFile"]
+            }
+          }
+        },
+        "required": ["PatientGeometry"]
+      },
+      "then": {
+        "required": ["WaterPhantom_Detector"]
+      }
+    },
+
+    "require_d3d_detector_when_type_d3d_detector": {
+      "description": "When PatientGeometry.Type is 'D3DDetector' without an external ConfigFile or PatientDBPath, D3DDetector_Detector (or legacy Dose3D_Detector) is required.",
+      "if": {
+        "properties": {
+          "PatientGeometry": {
+            "type": "object",
+            "properties": {
+              "Type": { "const": "D3DDetector" }
+            },
+            "required": ["Type"],
+            "not": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "ConfigFile": { "type": "string", "minLength": 1, "not": { "const": "None" } }
+                  },
+                  "required": ["ConfigFile"]
+                },
+                {
+                  "properties": {
+                    "PatientDBPath": { "type": "string", "minLength": 1, "not": { "const": "None" } }
+                  },
+                  "required": ["PatientDBPath"]
+                }
+              ]
+            }
+          }
+        },
+        "required": ["PatientGeometry"]
+      },
+      "then": {
+        "anyOf": [
+          { "required": ["D3DDetector_Detector"] },
+          { "required": ["Dose3D_Detector"] },
+          { "required": ["GeometryBuilder"] }
+        ]
+      }
+    },
+
+    "require_d3d_detector_and_ct_when_generate_rtstruct": {
+      "description": "When RunSvc.GenerateRTStruct is true, PatientGeometry.Type must be 'D3DDetector' (GeoSvc) and RunSvc.GenerateCT must be true (RunSvc).",
+      "if": {
+        "properties": {
+          "RunSvc": {
+            "type": "object",
+            "properties": {
+              "GenerateRTStruct": { "const": true }
+            },
+            "required": ["GenerateRTStruct"]
+          }
+        },
+        "required": ["RunSvc"]
+      },
+      "then": {
+        "required": ["PatientGeometry"],
+        "properties": {
+          "RunSvc": {
+            "properties": {
+              "GenerateCT": { "const": true }
+            },
+            "required": ["GenerateCT"]
+          },
+          "PatientGeometry": {
+            "properties": {
+              "Type": { "const": "D3DDetector" }
+            },
+            "required": ["Type"]
+          }
+        }
+      }
+    },
+
+    "require_nparticles_when_runsvc_plan_present": {
+      "description": "When RunSvc_Plan is present, at least one particle-count/plan source (nParticles, Particle_Counter_Per_Control_Point, or PlanInputFile) is required.",
+      "if": {
+        "required": ["RunSvc_Plan"]
+      },
+      "then": {
+        "properties": {
+          "RunSvc_Plan": {
+            "anyOf": [
+              { "required": ["nParticles"] },
+              { "required": ["Particle_Counter_Per_Control_Point"] },
+              { "required": ["PlanInputFile"] }
+            ]
+          }
+        }
+      }
+    },
+
+    "require_supplementary_material_when_supplementary_geometry_set": {
+      "description": "When PatientGeometry.SupplementaryGeometry is set to a value other than 'None', SupplementaryGeometryMaterial is required.",
+      "if": {
+        "properties": {
+          "PatientGeometry": {
+            "type": "object",
+            "properties": {
+              "SupplementaryGeometry": {
+                "type": "string",
+                "minLength": 1,
+                "not": { "const": "None" }
+              }
+            },
+            "required": ["SupplementaryGeometry"]
+          }
+        },
+        "required": ["PatientGeometry"]
+      },
+      "then": {
+        "properties": {
+          "PatientGeometry": {
+            "required": ["SupplementaryGeometryMaterial"]
+          }
+        }
+      }
+    }
+  },
+
+  "allOf": [
+    { "$ref": "#/definitions/require_phsp_input_when_beam_type_iaea" },
+    { "$ref": "#/definitions/require_gps_mac_when_beam_type_gps_or_ion" },
+    { "$ref": "#/definitions/require_patient_geometry_when_build_patient_enabled" },
+    { "$ref": "#/definitions/require_water_phantom_detector_when_type_water_phantom" },
+    { "$ref": "#/definitions/require_d3d_detector_when_type_d3d_detector" },
+    { "$ref": "#/definitions/require_d3d_detector_and_ct_when_generate_rtstruct" },
+    { "$ref": "#/definitions/require_nparticles_when_runsvc_plan_present" },
+    { "$ref": "#/definitions/require_supplementary_material_when_supplementary_geometry_set" }
+  ]
+}
