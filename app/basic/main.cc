@@ -109,6 +109,25 @@ int main(int argc, const char *argv[]) {
         auto toml_file = cmdopts["t"].as<std::string>();
         if (svc::checkIfFileExist(toml_file)){
           std::cout << FGRN("[INFO]")<<":: TOML app run config file: "<< toml_file << std::endl;
+
+          try {
+            py::module validate_mod = py::module::import("validate_toml");
+            std::string schema_path = std::string(PROJECT_DATA_PATH) + "/schema/config.schema.json";
+            py::tuple result = validate_mod.attr("validate_toml_file")(toml_file, schema_path);
+            bool is_valid = result[0].cast<bool>();
+            if (!is_valid) {
+              py::list errors = result[1].cast<py::list>();
+              std::cerr << FRED("[ERROR]") << ":: TOML schema validation failed for '" << toml_file
+                        << "' (" << errors.size() << " error(s)):" << std::endl;
+              for (size_t i = 0; i < errors.size(); ++i) {
+                std::cerr << "  " << (i + 1) << ". " << errors[i].cast<std::string>() << std::endl;
+              }
+              std::exit(EXIT_FAILURE);
+            }
+          } catch (const py::error_already_set &e) {
+            std::cerr << FRED("[WARNING]") << ":: Could not run TOML schema validation: " << e.what() << std::endl;
+          }
+
           configSvc->ParseTomlFile(toml_file);
           configSvc->PrintTomlConfig();
         }

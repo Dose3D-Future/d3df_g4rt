@@ -1,0 +1,6 @@
+[files]
+respect-ignore-files = false
+
+[[schemas]]
+path = "data/schema/config.schema.json"
+include = ["jobs/**/*.toml", "**/TestJob_*.toml"]

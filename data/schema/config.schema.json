@@ -1,0 +1,371 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "D3DF Simulation Configuration",
+  "type": "object",
+  "required": ["RunSvc"],
+  "additionalProperties": false,
+
+  "allOf": [
+    { "$ref": "cross_service.schema.json" }
+  ],
+
+  "definitions": {
+    "TrayItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "CellVoxelization": { "$ref": "common/types.schema.json#/definitions/vec3_int" },
+        "Position": { "$ref": "common/types.schema.json#/definitions/vec3_float" },
+        "Rotation": { "$ref": "common/types.schema.json#/definitions/vec3_float" }
+      }
+    }
+  },
+
+  "patternProperties": {
+    "^Tray[0-9]{3}$": { "$ref": "#/definitions/TrayItem" }
+  },
+
+  "properties": {
+    "RunSvc": {
+      "type": "object",
+      "required": ["JobName", "BeamType"],
+      "additionalProperties": false,
+      "properties": {
+        "JobName": { "type": "string", "minLength": 1, "default": "ExampleJobName" },
+        "StudyDescription": { "type": "string", "default": "" },
+        "PatientMetadataFile": {
+          "$ref": "common/types.schema.json#/definitions/path",
+          "description": "Default in C++: PROJECT_LOCATION_PATH + '/submodules/d3df-patients/patient/dicom/generic_patient.json'"
+        },
+        "SimConfigFile": { "$ref": "common/types.schema.json#/definitions/path", "default": "None" },
+        "SimConfigPrefix": { "type": "string", "deprecated": true, "description": "UNUSED: Not defined or read in C++ code (RunSvc)." },
+        "LogConfigFile": { "$ref": "common/types.schema.json#/definitions/path", "default": "/data/config/deafult_logger.toml" },
+        "LogConfigPrefix": { "type": "string", "default": "Log" },
+        "BeamType": { "type": "string", "enum": ["IAEA", "gps", "ion", "None"], "default": "None" },
+        "phspShiftZ": { "type": "number", "default": 1000.0, "description": "Default in C++: 100 * cm (1000 mm) for IAEA phsp reader." },
+        "Physics": { "type": "string", "enum": ["LowE_Penelope", "LowE_Livermore", "LowE_Polar_Livermore", "emstandard_opt3", "emstandard_opt4"], "default": "LowE_Penelope" },
+        "EnableExtraProcesses": { "type": "boolean", "default": false },
+        "StepMax": { "type": "number", "minimum": 0, "default": 0.0 },
+        "idEnergy": { "type": "integer", "default": 6 },
+        "SavePhSp": { "type": "boolean", "default": false },
+        "PhspInputFileName": { "$ref": "common/types.schema.json#/definitions/path", "default": "None" },
+        "PhspEvtVrtxMultiplicityTreshold": { "type": "integer", "minimum": 1, "default": 1 },
+        "PhspOutputFileName": { "$ref": "common/types.schema.json#/definitions/path", "default": "phasespaces" },
+        "GpsMacFileName": {
+          "$ref": "common/types.schema.json#/definitions/path",
+          "description": "Default in C++: PROJECT_DATA_PATH + '/gps/gpsCLinac_pre.mac'"
+        },
+        "FieldType": { "type": "string", "enum": ["Rectangular", "Elipsoidal", "RTPlan", "CustomPlan", "None"], "deprecated": true, "description": "UNUSED: Not defined or read in C++ code (RunSvc)." },
+        "FieldSize": { "type": "integer", "minimum": 0, "deprecated": true, "description": "UNUSED: Not defined or read in C++ code (RunSvc)." },
+        "FieldSizeA": { "type": "integer", "minimum": 0, "deprecated": true, "description": "UNUSED: Not defined or read in C++ code (RunSvc)." },
+        "FieldSizeB": { "type": "integer", "minimum": 0, "deprecated": true, "description": "UNUSED: Not defined or read in C++ code (RunSvc)." },
+        "WriteFieldMaskToCsv": { "type": "boolean", "default": false },
+        "NumberOfEvents": { "type": "integer", "minimum": 1, "default": 1000 },
+        "PrintProgressFrequency": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.01 },
+        "NumberOfThreads": { "type": "integer", "minimum": 1, "description": "Default in C++: G4Threading::G4GetNumberOfCores() (when G4MULTITHREADED is enabled)." },
+        "MaxNumberOfThreads": { "type": "integer", "minimum": 1, "description": "Default in C++: G4Threading::G4GetNumberOfCores() (when G4MULTITHREADED is enabled)." },
+        "RNGSeed": { "type": "integer", "default": 137 },
+        "OutputDir": { "$ref": "common/types.schema.json#/definitions/path", "default": "" },
+        "MinimalMode": { "type": "boolean", "default": false },
+        "DICOM": { "type": "boolean", "default": false },
+        "GenerateCT": { "type": "boolean", "default": false },
+        "GenerateRTStruct": { "type": "boolean" },
+        "GenerateRTDose": { "type": "boolean" },
+        "RunAnalysis": { "type": "boolean", "default": false },
+        "NTupleAnalysis": { "type": "boolean", "default": false },
+        "BeamAnalysis": { "type": "boolean", "default": false },
+        "PrimariesAnalysis": { "type": "boolean", "default": false },
+        "StepAnalysis": { "type": "boolean", "default": false },
+        "StoreEnergies": { "type": "boolean", "default": false },
+        "StorePositions": { "type": "boolean", "default": false },
+        "StorePrimaries": { "type": "boolean", "default": false },
+        "StoreRunInfo": { "type": "boolean", "default": false },
+        "StoreTracks": { "type": "boolean", "default": false }
+      }
+    },
+
+    "RunSvc_Plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nParticles": { "type": "number", "minimum": 1 },
+        "nControlPoints": { "type": "integer", "minimum": 1 },
+        "PlanInputFile": { "type": "array", "items": { "$ref": "common/types.schema.json#/definitions/path" } },
+        "BeamRotation": { "type": "number" },
+        "BeamSID": { "type": "number", "minimum": 0 },
+        "Control_Points_In_Treatment_Plan": { "type": "integer", "minimum": 1, "deprecated": true, "description": "UNUSED: Not read in C++ code (RunSvc)." },
+        "Gantry_Angle_Per_Control_Point": { "type": "array", "minItems": 1, "items": { "type": "number" }, "deprecated": true, "description": "UNUSED: Not read in C++ code (RunSvc)." },
+        "Particle_Counter_Per_Control_Point": { "type": "array", "items": { "type": "number", "minimum": 0 }, "deprecated": true, "description": "UNUSED: Not read in C++ code (RunSvc)." }
+      }
+    },
+
+    "GeoSvc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "HeadModel": { "type": "string", "enum": ["BeamCollimation", "None"], "default": "BeamCollimation" },
+        "MlcModel": { "type": "string", "enum": ["Simplified", "Varian-Millennium", "Varian-HD120", "None"], "default": "None" },
+        "isoCentre": { "type": "number", "exclusiveMinimum": 0, "default": 1000.0 },
+        "SavePhspRequest": { "type": "string", "default": "Usr:0." },
+        "SavePhSpUsr": {"type": "array", "items": {"type": "number"}, "default":[2e-6]},
+        "BuildLinac": { "type": "boolean", "default": true },
+        "BuildPatient": { "type": "boolean", "default": true },
+        "ExportGeometryToTFile": { "type": "boolean", "default": false },
+        "ExportGeometryToGDML": { "type": "boolean", "default": false },
+        "ExportGeometryToGate": { "type": "boolean", "default": false },
+        "ExportScoringGeometryToCsv": { "type": "boolean", "default": false },
+        "GeoDir": { "$ref": "common/types.schema.json#/definitions/path", "default": "geo" },
+        "SavePhSpHead": { "type": "array", "items": { "type": "number" }, "default": [] }
+      }
+    },
+
+    "PatientGeometry": {
+      "type": "object",
+      "required": ["Type"],
+      "additionalProperties": false,
+      "properties": {
+        "Type": { "type": "string", "enum": ["WaterPhantom", "D3DDetector", "SciSlicePhantom", "DishCubePhantom", "None"], "default": "None" },
+        "ConfigFile": { "$ref": "common/types.schema.json#/definitions/path", "default": "None" },
+        "ConfigPrefix": { "type": "string", "default": "None" },
+        "PatientDBPath": { "$ref": "common/types.schema.json#/definitions/path", "default": "None" },
+        "EnviromentMedium": { "$ref": "common/types.schema.json#/definitions/g4_material", "default": "None" },
+        "EnviromentPatientEnvelop": { "type": "string", "default": "None" },
+        "EnviromentSizeX": { "type": "number", "minimum": 0, "default": 0.0 },
+        "EnviromentSizeY": { "type": "number", "minimum": 0, "default": 0.0 },
+        "EnviromentSizeZ": { "type": "number", "minimum": 0, "default": 0.0 },
+        "EnviromentPositionX": { "type": "number", "deprecated": true, "description": "UNUSED: Not defined or read in C++ code (PatientGeometry)." },
+        "EnviromentPositionY": { "type": "number", "deprecated": true, "description": "UNUSED: Not defined or read in C++ code (PatientGeometry)." },
+        "EnviromentPositionZ": { "type": "number", "deprecated": true, "description": "UNUSED: Not defined or read in C++ code (PatientGeometry)." },
+        "PatientIsocentreX": { "type": "number", "default": 0.0 },
+        "PatientIsocentreY": { "type": "number", "default": 0.0 },
+        "PatientIsocentreZ": { "type": "number", "default": 0.0 },
+        "SupplementaryGeometry": { "type": "string", "default": "None" },
+        "SupplementaryGeometryMaterial": { "$ref": "common/types.schema.json#/definitions/g4_material", "default": "None" },
+        "SupplementaryGeometryPositionX": { "type": "number", "default": 0.0 },
+        "SupplementaryGeometryPositionY": { "type": "number", "default": 0.0 },
+        "SupplementaryGeometryPositionZ": { "type": "number", "default": 0.0 },
+        "VoxelSizeXCT": { "type": "number", "exclusiveMinimum": 0, "default": 1.0 },
+        "VoxelSizeYCT": { "type": "number", "exclusiveMinimum": 0, "default": 1.0 },
+        "VoxelSizeZCT": { "type": "number", "exclusiveMinimum": 0, "default": 1.0 }
+      }
+    },
+
+    "D3DDetector_Detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Geometry": { "type": "string" },
+        "Geomertry": {
+          "type": "string",
+          "deprecated": true,
+          "description": "UNUSED: Typo in field name, not read in C++ code. Use 'Geometry'."
+        },
+        "Positioning": { "type": "string" },
+        "TopPositionInEnv": { "allOf": [{ "$ref": "common/types.schema.json#/definitions/vec3_float" }], "deprecated": true, "description": "UNUSED: Not read in C++ code (D3DDetector)." },
+        "TranslationInLocalFrame": { "$ref": "common/types.schema.json#/definitions/vec3_float" },
+        "Voxelization": { "$ref": "common/types.schema.json#/definitions/vec3_int" }
+      }
+    },
+
+    "D3DDetector_Cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Medium": { "$ref": "common/types.schema.json#/definitions/g4_material" },
+        "Voxelization": { "$ref": "common/types.schema.json#/definitions/vec3_int" },
+        "TranslationInLocalFrame": { "allOf": [{ "$ref": "common/types.schema.json#/definitions/vec3_float" }], "deprecated": true, "description": "UNUSED: Not read in C++ code (D3DDetector)." },
+        "CellScorer": { "type": "boolean" },
+        "CellVoxelisedScorer": { "type": "boolean" },
+        "MinimalOutput": { "type": "boolean", "deprecated": true, "description": "UNUSED: Not read in C++ code (D3DDetector)." },
+        "EnergiesAnalysis": { "type": "boolean", "deprecated": true, "description": "UNUSED: Not read in C++ code (D3DDetector)." },
+        "PositionsAnalysis": { "type": "boolean", "deprecated": true, "description": "UNUSED: Not read in C++ code (D3DDetector)." },
+        "PrimariesAnalysis": { "type": "boolean", "deprecated": true, "description": "UNUSED: Not read in C++ code (D3DDetector)." },
+        "RunInfoAnalysis": { "type": "boolean", "deprecated": true, "description": "UNUSED: Not read in C++ code (D3DDetector)." },
+        "TracksAnalysis": { "type": "boolean", "deprecated": true, "description": "UNUSED: Not read in C++ code (D3DDetector)." },
+        "WriteCellTTree": { "type": "boolean", "deprecated": true, "description": "UNUSED: Not read in C++ code (D3DDetector)." },
+        "WriteVoxelisedCellTTree": { "type": "boolean", "deprecated": true, "description": "UNUSED: Not read in C++ code (D3DDetector)." }
+      }
+    },
+
+    "D3DDetector_Layer": {
+      "deprecated": true,
+      "description": "UNUSED: Section [D3DDetector_Layer] is not read in C++ code.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Positioning": { "type": "string" },
+        "MLayerShift": { "type": "boolean" },
+        "MRowShift": { "type": "boolean" }
+      }
+    },
+
+    "WaterPhantom_Detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Medium": { "$ref": "common/types.schema.json#/definitions/g4_material" },
+        "Size": { "$ref": "common/types.schema.json#/definitions/vec3_float" },
+        "TranslationFromCentre": { "allOf": [{ "$ref": "common/types.schema.json#/definitions/vec3_float" }], "deprecated": true, "description": "UNUSED: Not read in C++ code (WaterPhantom reads 'Centre')." },
+        "Voxelization": { "$ref": "common/types.schema.json#/definitions/vec3_int" }
+      }
+    },
+
+    "WaterPhantom_Scoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "FarmerDoseCalibration": { "type": "boolean" },
+        "FullVolume": { "type": "boolean" },
+        "TracksAnalysis": { "type": "boolean", "deprecated": true, "description": "UNUSED: Not read in C++ code (WaterPhantom)." }
+      }
+    },
+
+    "TLDTray": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Position": { "$ref": "common/types.schema.json#/definitions/vec3_float" },
+        "Rotation": { "$ref": "common/types.schema.json#/definitions/vec3_float" },
+        "TLDGrid": { "$ref": "common/types.schema.json#/definitions/vec2_int" },
+        "TLDMedium": { "$ref": "common/types.schema.json#/definitions/g4_material" },
+        "TLDVoxelization": { "$ref": "common/types.schema.json#/definitions/vec3_int" },
+        "TLD_Geometry_File_Path": { "$ref": "common/types.schema.json#/definitions/path" },
+        "World_Size": { "$ref": "common/types.schema.json#/definitions/vec3_float" }
+      }
+    },
+
+    "GeometryBuilder": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ExcludeObjList": { "type": "array", "items": { "type": "string" } },
+        "Position": { "$ref": "common/types.schema.json#/definitions/vec3_float" },
+        "Rotation": { "$ref": "common/types.schema.json#/definitions/vec3_float" }
+      }
+    },
+
+    "ImportOpts": {
+      "deprecated": true,
+      "description": "UNUSED: Section [ImportOpts] is not read in C++ code.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Files": { "type": "array", "items": { "$ref": "common/types.schema.json#/definitions/path" } }
+      }
+    },
+
+    "DicomSvc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "WindowPreset": { "type": "string", "enum": ["d3df", "lung", "soft_tissue", "bone"], "default": "d3df" }
+      }
+    },
+
+    "LogSvc_D3DCell": {
+      "deprecated": true,
+      "description": "UNUSED: Section [LogSvc_D3DCell] is not read in C++ code.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "LogLevel": { "type": "string", "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"] }
+      }
+    },
+
+    "Log_D3DCell": {
+      "type": "object",
+      "deprecated": true,
+      "description": "UNUSED: Deprecated section [Log_D3DCell] is not read in C++ code.",
+      "additionalProperties": false,
+      "properties": {
+        "LogLevel": { "type": "string" }
+      }
+    },
+
+    "SimConditions_Plan": {
+      "type": "object",
+      "deprecated": true,
+      "description": "UNUSED: Deprecated section, not read in C++ code. Moved to [RunSvc_Plan].",
+      "additionalProperties": false,
+      "properties": {
+        "Control_Points_In_Treatment_Plan": { "type": "integer" },
+        "Gantry_Angle_Per_Control_Point": { "type": "array" },
+        "Particle_Counter_Per_Control_Point": { "type": "array" }
+      }
+    },
+
+    "Dose3D_Detector": {
+      "type": "object",
+      "deprecated": true,
+      "description": "UNUSED: Deprecated section, not read in C++ code. Use [D3DDetector_Detector].",
+      "additionalProperties": false,
+      "properties": {
+        "Geomertry": { "type": "string" },
+        "TranslationInLocalFrame": { "$ref": "common/types.schema.json#/definitions/vec3_float" }
+      }
+    },
+
+    "Dose3D_Cell": {
+      "type": "object",
+      "deprecated": true,
+      "description": "UNUSED: Deprecated section, not read in C++ code. Use [D3DDetector_Cell].",
+      "additionalProperties": false,
+      "properties": {
+        "Medium": { "$ref": "common/types.schema.json#/definitions/g4_material" },
+        "Voxelization": { "$ref": "common/types.schema.json#/definitions/vec3_int" }
+      }
+    },
+
+    "Dose3D_Layer": {
+      "type": "object",
+      "deprecated": true,
+      "description": "UNUSED: Deprecated section, not read in C++ code.",
+      "additionalProperties": false,
+      "properties": {
+        "Positioning": { "type": "string" }
+      }
+    },
+
+    "WorldConstruction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Label": { "type": "string", "default": "World Construction Environment" },
+        "WorldSize": { "allOf": [{ "$ref": "common/types.schema.json#/definitions/vec3_float" }], "default": [2000.0, 2000.0, 2000.0] },
+        "Isocentre": { "allOf": [{ "$ref": "common/types.schema.json#/definitions/vec3_float" }], "default": [0.0, 0.0, 0.0] },
+        "IsoToSimTransformation": { "allOf": [{ "$ref": "common/types.schema.json#/definitions/vec3_float" }], "default": [0.0, 0.0, 0.0] },
+        "SourceZPosition": { "type": "number", "default": 1000.0 },
+        "centrePhaseSpace": { "allOf": [{ "$ref": "common/types.schema.json#/definitions/vec3_float" }], "default": [0.0, 0.0, 550.0] },
+        "halfSizePhaseSpace": { "allOf": [{ "$ref": "common/types.schema.json#/definitions/vec3_float" }], "default": [200.0, 200.0, 1.0] },
+        "ForcePhaseSpaceBeforeJaws": { "type": "boolean", "default": true },
+        "PhaseSpaceOutFile": { "$ref": "common/types.schema.json#/definitions/path", "default": "PhSp_Acc1" },
+        "SavePhaseSpace": { "type": "boolean", "default": false },
+        "StopAtPhaseSpace": { "type": "boolean", "default": false },
+        "max_N_particles_in_PhSp_File": { "type": "integer", "minimum": 1, "default": 10000000 },
+        "nMaxParticlesInRamPlanePhaseSpace": { "type": "integer", "minimum": 1, "default": 100000 },
+        "Rotate90Y": { "type": "boolean", "default": false },
+        "rotationX": { "type": "number", "default": 0.0 },
+        "ParameterizedVolumes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "default": [] }
+      }
+    },
+
+    "LinacGeometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Label": { "type": "string", "default": "Linac Construction Environment" },
+        "LinacEnvelopeBoxSize": { "allOf": [{ "$ref": "common/types.schema.json#/definitions/vec3_float" }], "default": [2000.0, 2000.0, 1500.0] },
+        "SID": { "type": "number", "default": 1000.0 }
+      }
+    },
+
+    "BeamMonitoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Label": { "type": "string", "default": "Beam monitoring" },
+        "ScoringZPositions": { "type": "array", "items": { "type": "number" }, "default": [-300.0, -150.0] }
+      }
+    }
+  }
+}
