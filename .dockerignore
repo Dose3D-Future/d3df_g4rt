@@ -1,0 +1,13 @@
+build/
+.git/
+.github/
+logs/
+output/
+README_PROPOSAL.md
+TODO.md
+book.toml
+docs/
+data/mnt/
+!docs/dev/*env.yml
+
+mnt/
