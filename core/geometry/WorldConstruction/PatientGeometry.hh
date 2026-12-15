@@ -18,9 +18,12 @@
 #include "IPhysicalVolume.hh"
 #include <G4SubtractionSolid.hh>
 #include <G4UnionSolid.hh>
+#include <unordered_map>
+#include <vector>
 
 
 class VPatient;
+class VoxelHit;
 
 /**
  * Configuration describing a regular CT-like voxel grid ("tube").
@@ -99,7 +102,7 @@ class PatientGeometry : public IPhysicalVolume,
   ///
   void ExportToDicomCT(const std::string& path_to_output_dir) const;
   void ExportDoseToCsvCT(const G4Run* runPtr) const;
-  void ExportToRTDose(const CtTubeConfig& cfg, const std::vector<double>& dose_data, const std::string& output_file) const;
+  void ExportToRTDose(const G4Run* runPtr) const;
 
   private:
   ///
@@ -145,6 +148,30 @@ class PatientGeometry : public IPhysicalVolume,
           return std::hash<T1>()(pair.first) ^ std::hash<T2>()(pair.second);
       }
   };
+
+  ///
+  struct SpatialKey {
+      int i, j, k;
+      SpatialKey(int i, int j, int k) : i(i), j(j), k(k) {}
+      bool operator==(const SpatialKey& other) const {
+          return i == other.i && j == other.j && k == other.k;
+      }
+  };
+
+  struct SpatialKeyHasher {
+      std::size_t operator()(const SpatialKey& k) const {
+          std::size_t h = 0;
+          h ^= std::hash<int>{}(k.i) + 0x9e3779b9 + (h << 6) + (h >> 2);
+          h ^= std::hash<int>{}(k.j) + 0x9e3779b9 + (h << 6) + (h >> 2);
+          h ^= std::hash<int>{}(k.k) + 0x9e3779b9 + (h << 6) + (h >> 2);
+          return h;
+      }
+  };
+
+  ///
+  std::unordered_map<SpatialKey, const VoxelHit*, SpatialKeyHasher> BuildVoxelLookupMap(
+      const CtTubeConfig& cfg,
+      std::unordered_map<SpatialKey, const VoxelHit*, SpatialKeyHasher>* cellLookupMap = nullptr) const;
 
   ///
   G4PVPlacement* m_suplementary_volume = nullptr;

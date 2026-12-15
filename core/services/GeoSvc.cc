@@ -532,7 +532,7 @@ void GeoSvc::WriteWorldToTFile() {
 ////////////////////////////////////////////////////////////////////////////////
 ///
 void GeoSvc::WritePatientToDicomCT(){
-  auto dicom_dir = GetOutputDir()+"/dicom/ct_dcm";
+  auto dicom_dir = GetDicomCtOutputDir();
   PatientGeometry::GetInstance()->ExportToDicomCT(dicom_dir);
 }
 
@@ -552,4 +552,67 @@ std::string GeoSvc::GetOutputDir() {
             "/"+Service<ConfigSvc>()->GetValue<std::string>("GeoSvc","GeoDir");
   IO::CreateDirIfNotExits(dir);
   return dir;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///
+std::string GeoSvc::GetDicomCtOutputDir() const {
+    return GetOutputDir() + "/dicom/ct";
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///
+/// Export the registered patient cells as a DICOM RT-Struct.
+///
+/// The RT-Struct export is derived from the same CT reference frame that is
+/// used by the DICOM CT series.  Therefore this method does not create an
+/// independent spatial grid:
+/// 1. It verifies that the registered patient is a D3DDetector.
+/// 2. It gathers VoxelSetDescriptor objects from all registered scoring components.
+/// 3. It sends the descriptors, together with the CT series directory and the
+///    RT-Struct output directory, to DicomSvc.
+///
+/// Each cell descriptor contains:
+///  - label: ROI name
+///  - referencePoints: positions of the outer-shell scoring voxels
+///  - halfExtent: half-size of one scoring voxel along X/Y/Z
+///
+/// The CT series is resolved from GetDicomCtOutputDir(), while the output is
+/// written to:
+///  - <OutputDir>/<GeoDir>/dicom/ct
+///  - <OutputDir>/<GeoDir>/dicom/rtstruct.dcm
+///
+/// The RT-Struct writer creates one rectangular contour per occupied CT slice
+/// for each cell and an additional external (BODY) ROI covering the full CT
+/// series volume.
+///
+/// Prerequisite:
+///  - a D3DDetector patient
+///  - an existing DICOM CT series in ct_dcm
+///  - at least one valid run collection on the detector
+void GeoSvc::WritePatientToRTStruct() {
+    if (!dynamic_cast<const D3DDetector*>(Patient())) {
+        WARN_GEO("GenerateRTStruct option is available only for D3DDetector. Skipping RT-Struct export.");
+        return;
+    }
+
+    INFO_GEO("Writing Patient / Cells to RT-Struct...");
+
+    std::vector<VoxelSetDescriptor> cells_voxel_descr ;
+    for (const auto* gc : m_scoring_components) {
+        if (!gc) continue;
+        for (const auto& cell : gc->GetCellsDescriptors(VoxelSelection::OuterShell)) {
+            cells_voxel_descr .push_back({
+                cell.label,
+                cell.referencePoints,
+                cell.halfExtent
+            });
+        }
+    }
+    INFO_GEO("Collected {} cells. Passing directly to DicomSvc...", cells_voxel_descr.size());
+
+    auto ct_dir = GetDicomCtOutputDir();
+    auto rtstruct_dir = GetOutputDir() + "/dicom";
+
+    Service<DicomSvc>()->ExportVoxelSetToRTStruct(ct_dir, cells_voxel_descr , rtstruct_dir);
 }

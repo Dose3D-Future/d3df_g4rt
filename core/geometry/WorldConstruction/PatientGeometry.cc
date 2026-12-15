@@ -590,53 +590,18 @@ void PatientGeometry::ExportToDicomCT(const std::string& path_to_output_dir) con
 /// - All coordinates are in global Geant4 space
 /// - The CT grid is structurally aligned with the simulation world
 ///
-void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
-    auto patientEnv = Service<GeoSvc>()->World()->PatientEnvironment();
-    if (!patientEnv) return;
-
+////////////////////////////////////////////////////////////////////////////////
+///
+std::unordered_map<PatientGeometry::SpatialKey, const VoxelHit*, PatientGeometry::SpatialKeyHasher>
+PatientGeometry::BuildVoxelLookupMap(const CtTubeConfig& cfg,
+    std::unordered_map<SpatialKey, const VoxelHit*, SpatialKeyHasher>* cellLookupMap) const {
     auto cp = Service<RunSvc>()->CurrentControlPoint();
-
-    auto planName = std::filesystem::path(cp->GetPlanFile()).stem().string();
-    auto outDir = cp->GetOutputDir() + "/" + planName;
-
-    IO::CreateDirIfNotExits(outDir);
-
-    auto cfg = m_ctConfig;
-    auto nav = CreateNavigator();
-
-    RUNSVC_INFO("ExportDoseToCsvCT [{}]: xRes={}, yRes={}, zRes={}",
-             cfg.name, cfg.xRes, cfg.yRes, cfg.zRes);
-
     const auto& scoring_maps = cp->GetRun()->GetScoringCollections();
-
-    auto metaDataFile = outDir + "/" + planName + "_ct_series_metadata.csv";
-    WriteCtMetadata(metaDataFile, cfg);
 
     // CT centres in [lower, upper); shared source boundaries belong to one voxel.
     auto ctIndexAtBoundary = [](double boundary, double init, double step, int count) {
         return std::clamp(static_cast<int>(std::ceil((boundary - init) / step - 1e-7)),
                           0, count);
-    };
-
-    // =====================================================
-    // HASHING
-    // =====================================================
-    struct SpatialKey {
-        int i, j, k;
-        SpatialKey(int i, int j, int k) : i(i), j(j), k(k) {}
-        bool operator==(const SpatialKey& other) const {
-            return i == other.i && j == other.j && k == other.k;
-        }
-    };
-
-    struct SpatialKeyHasher {
-        std::size_t operator()(const SpatialKey& k) const {
-            std::size_t h = 0;
-            h ^= std::hash<int>{}(k.i) + 0x9e3779b9 + (h << 6) + (h >> 2);
-            h ^= std::hash<int>{}(k.j) + 0x9e3779b9 + (h << 6) + (h >> 2);
-            h ^= std::hash<int>{}(k.k) + 0x9e3779b9 + (h << 6) + (h >> 2);
-            return h;
-        }
     };
 
     const auto voxelDescriptors = Service<GeoSvc>()->GetCellsDescriptors(VoxelSelection::All);
@@ -669,7 +634,6 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
     };
 
     std::unordered_map<SpatialKey, const VoxelHit*, SpatialKeyHasher> voxelLookupMap;
-    std::unordered_map<SpatialKey, const VoxelHit*, SpatialKeyHasher> cellLookupMap;
     std::unordered_map<std::string, const VoxelHit*> cellHitsByLabel;
     std::vector<std::pair<std::string, const VoxelHit*>> unlabeledCellHits;
 
@@ -695,7 +659,7 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
                     }
                     mapBoxToGrid(voxelLookupMap, hit_data.GetCentre(), halfSize, &hit_data);
                 }
-                else if (scoring.first == Scoring::Type::Cell) {
+                else if (cellLookupMap && scoring.first == Scoring::Type::Cell) {
                     if (!hit_data.GetLabel().empty()) {
                         cellHitsByLabel[hit_data.GetLabel()] = &hit_data;
                     } else {
@@ -706,32 +670,61 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
         }
     }
 
-    for (const auto& desc : voxelDescriptors) {
-        auto hitIt = cellHitsByLabel.find(desc.label);
-        if (hitIt == cellHitsByLabel.end()) continue;
-        for (const auto& pt : desc.referencePoints) {
-            mapBoxToGrid(cellLookupMap, pt, desc.halfExtent, hitIt->second);
+    if (cellLookupMap) {
+        for (const auto& desc : voxelDescriptors) {
+            auto hitIt = cellHitsByLabel.find(desc.label);
+            if (hitIt == cellHitsByLabel.end()) continue;
+            for (const auto& pt : desc.referencePoints) {
+                mapBoxToGrid(*cellLookupMap, pt, desc.halfExtent, hitIt->second);
+            }
+        }
+
+        for (const auto& [runCollName, hit] : unlabeledCellHits) {
+            const auto* sd = m_patient->GetSD();
+            const auto* sv = sd ? sd->GetRunCollectionReferenceScoringVolume(runCollName, false) : nullptr;
+            if (sv && sv->m_nVoxelsX > 0 && sv->m_nVoxelsY > 0 && sv->m_nVoxelsZ > 0) {
+                const G4ThreeVector halfSize(sv->GetSizeX() / (2.0 * sv->m_nVoxelsX),
+                                             sv->GetSizeY() / (2.0 * sv->m_nVoxelsY),
+                                             sv->GetSizeZ() / (2.0 * sv->m_nVoxelsZ));
+                for (const auto& pt : sv->GetVoxelsCenters()) {
+                    mapBoxToGrid(*cellLookupMap, pt, halfSize, hit);
+                }
+            } else if (const auto* patientBox = dynamic_cast<const G4Box*>(
+                           m_patient->GetPhysicalVolume()->GetLogicalVolume()->GetSolid())) {
+                const G4ThreeVector halfSize(patientBox->GetXHalfLength(),
+                                             patientBox->GetYHalfLength(),
+                                             patientBox->GetZHalfLength());
+                mapBoxToGrid(*cellLookupMap, hit->GetCentre(), halfSize, hit);
+            }
         }
     }
 
-    for (const auto& [runCollName, hit] : unlabeledCellHits) {
-        const auto* sd = m_patient->GetSD();
-        const auto* sv = sd ? sd->GetRunCollectionReferenceScoringVolume(runCollName, false) : nullptr;
-        if (sv && sv->m_nVoxelsX > 0 && sv->m_nVoxelsY > 0 && sv->m_nVoxelsZ > 0) {
-            const G4ThreeVector halfSize(sv->GetSizeX() / (2.0 * sv->m_nVoxelsX),
-                                         sv->GetSizeY() / (2.0 * sv->m_nVoxelsY),
-                                         sv->GetSizeZ() / (2.0 * sv->m_nVoxelsZ));
-            for (const auto& pt : sv->GetVoxelsCenters()) {
-                mapBoxToGrid(cellLookupMap, pt, halfSize, hit);
-            }
-        } else if (const auto* patientBox = dynamic_cast<const G4Box*>(
-                       m_patient->GetPhysicalVolume()->GetLogicalVolume()->GetSolid())) {
-            const G4ThreeVector halfSize(patientBox->GetXHalfLength(),
-                                         patientBox->GetYHalfLength(),
-                                         patientBox->GetZHalfLength());
-            mapBoxToGrid(cellLookupMap, hit->GetCentre(), halfSize, hit);
-        }
-    }
+    return voxelLookupMap;
+}
+
+void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
+    (void)runPtr;
+    auto patientEnv = Service<GeoSvc>()->World()->PatientEnvironment();
+    if (!patientEnv) return;
+
+    auto cp = Service<RunSvc>()->CurrentControlPoint();
+
+    auto planName = std::filesystem::path(cp->GetPlanFile()).stem().string();
+    auto outDir = cp->GetOutputDir() + "/" + planName;
+
+    IO::CreateDirIfNotExits(outDir);
+
+    auto cfg = m_ctConfig;
+    auto nav = CreateNavigator();
+
+    RUNSVC_INFO("ExportDoseToCsvCT [{}]: xRes={}, yRes={}, zRes={}",
+             cfg.name, cfg.xRes, cfg.yRes, cfg.zRes);
+
+    auto metaDataFile = outDir + "/" + planName + "_ct_series_metadata.csv";
+    WriteCtMetadata(metaDataFile, cfg);
+
+    std::unordered_map<SpatialKey, const VoxelHit*, SpatialKeyHasher> cellLookupMap;
+    auto voxelLookupMap = BuildVoxelLookupMap(cfg, &cellLookupMap);
 
     RUNSVC_INFO("VoxelLookupMap size = {}", voxelLookupMap.size());
     RUNSVC_INFO("CellLookupMap size = {}", cellLookupMap.size());
@@ -745,7 +738,6 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
     doseFile << header << "\n";
 
     // =====================================================
-    std::vector<double> rtdose_data(cfg.zRes * cfg.yRes * cfg.xRes, 0.0);
     ForEachVoxel(cfg, [&](int x, int y, int z, const G4ThreeVector& pos) {
         auto materialName = nav->LocateGlobalPointAndSetup(pos)
                                ->GetLogicalVolume()
@@ -787,18 +779,33 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
                  << "," << fsf
                  << "," << asf
                  << "\n";
-
-        size_t flat_index = z * (cfg.yRes * cfg.xRes) + y * cfg.xRes + x;
-        rtdose_data[flat_index] = doseVoxel;
       });
-      std::string dcmOutputFile = outDir + "/" + planName + "_ct_rtdose.dcm";
-      ExportToRTDose(cfg, rtdose_data, dcmOutputFile);
 }
 
-void PatientGeometry::ExportToRTDose(const CtTubeConfig& cfg, const std::vector<double>& dose_data, const std::string& output_file) const {
+void PatientGeometry::ExportToRTDose(const G4Run* runPtr) const {
+    (void)runPtr;
+    auto patientEnv = Service<GeoSvc>()->World()->PatientEnvironment();
+    if (!patientEnv) return;
+
+    auto cp = Service<RunSvc>()->CurrentControlPoint();
+    auto planName = std::filesystem::path(cp->GetPlanFile()).stem().string();
+    auto outDir = cp->GetOutputDir() + "/" + planName;
+    IO::CreateDirIfNotExits(outDir);
+
+    auto cfg = m_ctConfig;
     RUNSVC_INFO("ExportToRTDose [{}]: xRes={}, yRes={}, zRes={}",
     cfg.name, cfg.xRes, cfg.yRes, cfg.zRes);
-    
+
+    auto voxelLookupMap = BuildVoxelLookupMap(cfg);
+    std::vector<double> dose_data(static_cast<size_t>(cfg.zRes) * cfg.yRes * cfg.xRes, 0.0);
+    for (const auto& [key, hit] : voxelLookupMap) {
+        size_t flat_index = static_cast<size_t>(key.k) * (cfg.yRes * cfg.xRes)
+                          + static_cast<size_t>(key.j) * cfg.xRes
+                          + static_cast<size_t>(key.i);
+        dose_data[flat_index] = hit->GetDose();
+    }
+
+    std::string output_file = outDir + "/" + planName + "_ct_rtdose.dcm";
     py::object dicom_metadata = Service<DicomSvc>()->GetMetadata();
 
     py::dict grid_meta;
