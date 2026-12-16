@@ -132,7 +132,7 @@ class CtSvc():
 
         ds.SliceThickness = f"{self.__step_y}"
 
-        ds.PixelSpacing = f"{self.__step_x}\{self.__step_z}"
+        ds.PixelSpacing = f"{self.__step_x}\\{self.__step_z}"
 
         start_x = self.__x_min + (self.__step_x / 2.0)
         start_z = self.__z_min + (self.__step_z / 2.0)
