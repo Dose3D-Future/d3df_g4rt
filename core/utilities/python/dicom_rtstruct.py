@@ -180,7 +180,7 @@ class RtStructSvc:
             obs = Dataset()
             obs.ObservationNumber = idx
             obs.ReferencedROINumber = idx
-            obs.ROIInterpretedType = "ORGAN"
+            obs.RTROIInterpretedType = "ORGAN"
             obs.ROIInterpreter = ""
             ds.RTROIObservationsSequence.append(obs)
 
@@ -232,11 +232,12 @@ class RtStructSvc:
         ext_obs = Dataset()
         ext_obs.ObservationNumber = ext_roi_num
         ext_obs.ReferencedROINumber = ext_roi_num
-        ext_obs.ROIInterpretedType = "EXTERNAL"
+        ext_obs.RTROIInterpretedType = "EXTERNAL"
         ext_obs.ROIInterpreter = ""
         ds.RTROIObservationsSequence.append(ext_obs)
 
         ds.is_little_endian = True
         ds.is_implicit_VR = True
+        pydicom.dataset.validate_file_meta(ds.file_meta, enforce_standard=True)
         ds.save_as(out_full_path, write_like_original=False)
         print(f"Successfully saved RT-Struct to: {out_full_path}")
