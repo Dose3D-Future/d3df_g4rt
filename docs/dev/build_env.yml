@@ -1,0 +1,15 @@
+dependencies:
+  - cmake=4.0.2
+  - clang
+  - clangxx
+  - cxx-compiler=1.9.0
+  - doxygen=1.13.2
+  - gtest=1.16.0
+  - gxx=13.3.0
+  - make=4.4.1
+  - ninja
+  - pip=25.1.1
+  - pthread-stubs=0.4
+  - pybind11=2.13.6
+  - pip:
+    - manifold3d==3.1.0
