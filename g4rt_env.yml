@@ -29,6 +29,7 @@ dependencies:
   - pybind11=2.13.6
   - pydicom=3.0.1
   - pyglet=1.5.27  
+  - pytest=8.4.2
   - python=3.12
   - root=6.34
   - scipy=1.15.2

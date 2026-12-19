@@ -1,0 +1,95 @@
+name: Build and test
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash -el {0}
+
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.D3DF_G4RT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.D3DF_G4RT_APP_PRIVATE_KEY }}
+          owner: Dose3D-Future
+          repositories: |
+            d3df_g4rt
+            d3df-patients
+            d3df_nn3dsr
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          persist-credentials: true
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Configure Git authentication
+        run: |
+          git config --global \
+            url."https://x-access-token:${APP_TOKEN}@github.com/".insteadOf \
+            "git@github.com:"
+
+          git config --global --add \
+            url."https://x-access-token:${APP_TOKEN}@github.com/".insteadOf \
+            "ssh://git@github.com/"
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+
+      - name: Update submodules
+        run: |
+          git submodule sync --recursive
+          git submodule update --init --recursive
+
+      - name: Verify submodules
+        run: |
+          git submodule status --recursive
+
+      - name: Cache Conda packages
+        uses: actions/cache@v4
+        env:
+          # Increase this value to reset cache if g4rt_env.yml has not changed
+          CACHE_NUMBER: 0
+        with:
+          path: ~/conda_pkgs_dir
+          key: ${{ runner.os }}-conda-${{ env.CACHE_NUMBER }}-${{ hashFiles('g4rt_env.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-conda-${{ env.CACHE_NUMBER }}-
+
+      - name: Set up Conda environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          environment-file: g4rt_env.yml
+          activate-environment: g4rt_devel
+          use-mamba: true
+          use-only-tar-bz2: true
+          pkgs-dirs: ~/conda_pkgs_dir
+
+      - name: Test Python utilities
+        run: pytest core/utilities/python/test
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja
+
+      - name: Build
+        run: cmake --build build --parallel $(nproc)
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

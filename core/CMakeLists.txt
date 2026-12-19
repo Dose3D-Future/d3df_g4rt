@@ -83,6 +83,7 @@ file(GLOB_RECURSE SOURCES ${PROJECT_SOURCE_DIR}/action/*.cc
         ${PROJECT_SOURCE_DIR}/services/*.cc
         ${PROJECT_SOURCE_DIR}/utilities/*.cc)
 
+list(FILTER SOURCES EXCLUDE REGEX ".*/test/.*\\.cc$")
 #----------------------------------------------------------------------------
 add_library(${PROJECT_NAME} STATIC ${SOURCES} ${LOGURU_SRC})
 target_link_libraries(${PROJECT_NAME} PRIVATE IAEA ConfigSvc ${Geant4_LIBRARIES} ${ROOT_LIBRARIES} ROOT::Gdml pybind11::embed  fmt::fmt)
@@ -93,20 +94,10 @@ target_link_libraries(${PROJECT_NAME} PRIVATE IAEA ConfigSvc ${Geant4_LIBRARIES}
 set(${PROJECT_NAME}_INCLUDE_DIRS ${HEADERS_DIR} CACHE INTERNAL "${PROJECT_NAME}: Include Directories" FORCE)
 
 
-# #----------------------------------------------------------------------------
-# set(TESTNAME LogServiceTest)
-# add_executable(${TESTNAME} ${PROJECT_SOURCE_DIR}/services/log/test/LogSvcTest.cc)
-# target_link_libraries(${TESTNAME} IAEA ConfigSvc Core ${Geant4_LIBRARIES} gtest gtest_main)
-# gtest_discover_tests(${TESTNAME})
+#---------------Tests-------------------------------------------------------------
 
-# ### Test the Dose3D Detector construction
-# set(TESTNAME D3DDetectorTest)
-# add_executable(${TESTNAME} ${PROJECT_SOURCE_DIR}/geometry/Patient/D3DDetector/test/D3DDetectorTest.cc)
-# target_link_libraries(${TESTNAME} IAEA ConfigSvc Core ${Geant4_LIBRARIES} gtest gtest_main)
-# gtest_discover_tests(${TESTNAME})
-
-# ### Test the Water Phantom construction
-# set(TESTNAME WaterPhantomTest)
-# add_executable(${TESTNAME} ${PROJECT_SOURCE_DIR}/geometry/Patient/WaterPhantom/test/WaterPhantomTest.cc)
-# target_link_libraries(${TESTNAME} IAEA ConfigSvc Core ${Geant4_LIBRARIES} gtest gtest_main)
-# gtest_discover_tests(${TESTNAME})
+# Services utility tests
+set(TESTNAME ServicesTest)
+add_executable(${TESTNAME} ${PROJECT_SOURCE_DIR}/services/test/ServicesTest.cc)
+target_link_libraries(${TESTNAME} Core gtest gtest_main dl)
+gtest_discover_tests(${TESTNAME})
