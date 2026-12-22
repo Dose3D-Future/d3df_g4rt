@@ -1,0 +1,11 @@
+name: g4rt_base
+channels:
+  - conda-forge
+dependencies:
+  - fmt=11.1.4
+  - geant4=11.3.2
+  - libffi=3.4.6
+  - python=3.12
+  - root=6.34
+  - spdlog=1.15.3
+  - xerces-c=3.2.5
