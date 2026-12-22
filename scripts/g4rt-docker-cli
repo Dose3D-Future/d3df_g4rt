@@ -1,0 +1,255 @@
+#!/usr/bin/env bash
+
+
+
+###########################################################
+################### HELPER FUNCTIONS #####################
+###########################################################
+
+_download_datasets() {
+    local volume="g4rt_datasets"
+    local image="alpine:3.21"
+
+    local datasets=(
+        "G4PhotonEvaporation.6.1"
+        "G4ABLA.3.3"
+        "G4EMLOW.8.6.1"
+        "G4NDL.4.7.1"
+        "G4INCL.1.2"
+        "G4NUDEXLIB.1.0"
+        "G4RadioactiveDecay.6.1.2"
+        "G4SAIDDATA.2.0"
+        "G4CHANNELING.1.0"
+        "G4ENSDFSTATE.3.0"
+        "G4PARTICLEXS.4.1"
+        "G4PII.1.3"
+        "G4RealSurface.2.2"
+        "G4TENDL.1.4"
+    )
+
+    docker volume create "$volume" >/dev/null
+
+    docker run --rm -v "$volume:/datasets" "$image" \
+        sh -c '
+            set -eu
+
+            apk add --no-cache curl tar
+
+            for dataset in "$@"; do
+                archive="${dataset}.tar.gz"
+
+                echo "Downloading ${archive}..."
+
+                curl -fL --retry 3 "https://cern.ch/geant4-data/datasets/${archive}" -o "/tmp/${archive}"
+
+                echo "Extracting ${archive}..."
+
+                tar -xzf "/tmp/${archive}" -C /datasets
+	
+
+
+		source_dir="${dataset/./}"
+		target_dir="${source_dir#G4}"
+			
+
+		if [[ -d "/datasets/${source_dir}" ]]; then
+		    mv "/datasets/${source_dir}" "/datasets/${target_dir}"
+		fi
+		
+		rm "/tmp/${archive}"
+            done
+	    touch /datasets/.installation_complete
+        ' sh "${datasets[@]}"
+
+    docker image rm "${image}"
+}
+
+
+
+####################################################
+################### FUNCTIONS #####################
+####################################################
+
+function build(){	#builds the image if doesn't exist (g4rt:latest by default, setup will call this)
+	if [[ $# -gt 1 ]]; then 
+		echo -e "g4rt-docker-cli build: invalid number of arguments\n\nRun 'g4rt-docker-cli --help' for more information"  
+		exit 1;
+	fi
+	
+	case "$1" in
+		release|""|g4rt|g4rt:latest)
+			if [ -z "$(docker images -q g4rt:latest 2> /dev/null)" ]
+			then
+				docker build --target g4rt_release -t g4rt:latest .
+			else echo -e "Image exists: g4rt:latest"
+			fi
+			;;
+		dev|g4rt_dev|g4rt_dev:latest)
+			
+			if [ -z "$(docker images -q g4rt_dev:latest 2> /dev/null)" ]
+			then
+				docker build --target development -t g4rt_dev:latest .
+			else echo -e "Image exists: g4rt_dev:latest\n"
+			fi
+			;;	
+		*)
+			echo -e "g4rt-docker-cli build: invalid arguments\n\nRun 'g4rt-docker-cli --help' for more information"
+	esac
+	
+}
+
+function setup(){	#builds the image (if not already present), downloads Geant4 datasets (if there is no docker volume with them), starts a persistent container with default or user specified bind mounts
+	declare -A args=(
+		["Output"]="$(pwd)/output"
+		["Phase_Space"]="/mnt/data"
+		["Jobs"]="$(pwd)/jobs"
+		["Datasets"]=""
+		["Image"]="g4rt:latest"
+	)
+	
+	while [[ $# -gt 0 ]]; do
+		case "$1" in
+			--output|-o)
+				args["Output"]="$2"
+				shift 2
+				;;
+
+			--IAEA|-p)
+				args["Phase_Space"]="$2"
+				shift 2
+				;;
+
+			--jobs|-j)
+				args["Jobs"]="$2"
+				shift 2
+				;;
+
+			--datasets|-d)
+				args["Datasets"]="$2"
+				shift 2
+				;;
+
+			--image|-i)
+				args["Image"]="$2"
+				shift 2
+				;;
+
+			*)
+				echo -e "g4rt-docker-cli setup: invalid arguments\n\nRun 'g4rt-docker-cli --help' for more information"
+				exit 1
+				;;
+		esac
+	done
+
+	if [[ ! -d "${args["Output"]}" ]]; then
+		echo "ERROR: Output directory not found: ${args["Output"]}"
+		exit 1
+	fi
+
+	if [[ ! -d "${args["Phase_Space"]}" ]]; then
+		echo "ERROR: IAEA directory not found: ${args["Phase_Space"]}"
+		exit 1
+	fi
+
+	if [[ ! -d "${args["Jobs"]}" ]]; then
+		echo "ERROR: Jobs directory not found: ${args["Jobs"]}"
+		exit 1
+	fi
+
+	if [[ -n "${args["Datasets"]}" ]]; then
+    		if [[ ! -d "${args["Datasets"]}" ]]; then
+        		echo "ERROR: Dataset directory not found"
+        		return 1
+   	 	fi
+	else
+		if ! docker volume inspect g4rt_datasets >/dev/null 2>&1
+		then
+       			echo "WARNING: Geant4 datasets volume not found"
+       			echo "Installing datasets... this may take a while"
+    			
+			_download_datasets
+		else
+			echo "Geant4 volume found"
+		fi
+		if docker run --rm -v g4rt_datasets:/datasets alpine:3.21 test ! -f /datasets/.installation_complete
+		then
+			echo "Datasets are incomplete, deleting volume, retry the setup"
+			kill
+			docker volume rm g4rt_datasets
+			_download_datasets
+		fi
+
+	fi
+	
+	if [ -z "$(docker images -q "${args["Image"]}" 2> /dev/null)" ]
+	then
+		build "${args["Image"]}"
+	else echo -e "Image exists: ${args["Image"]}"
+	fi
+
+	
+	if [[ -z "${args["Datasets"]}" ]]; then
+		docker run -d --name g4rt_simulation \
+			--entrypoint /bin/bash \
+			-v "${args["Output"]}:/opt/d3df_g4rt/output" \
+			-v "${args["Phase_Space"]}:/mnt/data:ro" \
+			-v "${args["Jobs"]}:/opt/d3df_g4rt/jobs:ro" \
+			-v "g4rt_datasets:/root/.local/share/mamba/envs/g4rt_base/share/Geant4/data/" \
+			"${args["Image"]}" \
+			-c "sleep infinity"
+	else
+		docker run -d --name g4rt_simulation \
+			--entrypoint /bin/bash \
+			-v "${args["Output"]}:/opt/d3df_g4rt/output" \
+			-v "${args["Phase_Space"]}:/mnt/data:ro" \
+			-v "${args["Jobs"]}:/opt/d3df_g4rt/jobs:ro" \
+			-v "${args["Datasets"]}:/root/.local/share/mamba/envs/g4rt_base/share/Geant4/data/" \
+			"${args["Image"]}" \
+			-c "sleep infinity"
+	fi
+}
+
+function stop(){	#stops the container
+	if [[ $# -gt 0 ]]; then 
+		echo -e "g4rt-docker-cli stop: invalid number of arguments\n\nRun 'g4rt-docker-cli --help' for more information" 
+	fi
+	docker stop g4rt_simulation
+}
+
+function start(){	#stops the container
+	if [[ $# -gt 0 ]]; then 
+		echo -e "g4rt-docker-cli stop: invalid number of arguments\n\nRun 'g4rt-docker-cli --help' for more information" 
+	fi
+	docker start g4rt_simulation
+}
+
+function kill(){	#removes the container
+	if [[ $# -gt 0 ]]; then
+		echo -e "g4rt-docker-cli kill: invalid number of arguments\n\nRun 'g4rt-docker-cli --help' for more information" 
+	fi
+	docker rm -f g4rt_simulation
+}
+
+function g4rt(){	#opens g4rt on the container and gives it arguments
+	docker exec -it g4rt_simulation micromamba run -n g4rt_base ./bin/g4rt "$@"	
+}
+
+function dmc2dat(){	#opens dmc2dat on the container and gives it arguments
+	docker exec -it g4rt_simulation micromamba run -n g4rt_base ./bin/dmc2dat "$@"	
+}
+
+function tld(){		#opens tld on the container and gives it arguments 
+	docker exec -it g4rt_simulation micromamba run -n g4rt_base ./bin/tld "$@"	
+}
+
+
+
+#############################################################
+################### COMMAND DISPATCHER #####################
+#############################################################
+
+if [[ "$1" != "_"* ]]; then
+  "$@"
+else
+  echo "Unknown subcommand: $1"
+fi

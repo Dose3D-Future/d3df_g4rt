@@ -18,7 +18,10 @@ WORKDIR /opt/d3df_g4rt
 
 COPY docs/dev/base_env.yml ./
 RUN micromamba env create -f base_env.yml && \
-	micromamba clean --all --yes
+	#remove datasets but keep the metadata so the subsequent "micromamba update..." doesn't reinstall them, done in the same layer as creating the environment since layers are immutable
+	rm -rf /root/.local/share/mamba/envs/g4rt_base/share/Geant4/data/*	&& \ 
+	micromamba clean --all --yes && \ 
+	rm -rf /root/.local/share/mamba/pkgs/*
 
 COPY core/ ./core
 
@@ -27,7 +30,8 @@ FROM base AS build-dependencies
 
 COPY docs/dev/build_env.yml ./
 RUN micromamba env update -n g4rt_base -f build_env.yml && \
-	micromamba clean --all --yes
+	micromamba clean --all --yes	&& \
+	rm -rf /root/.local/share/mamba/pkgs/*
 
 
 
@@ -55,15 +59,13 @@ FROM base AS g4rt_release
 
 COPY docs/dev/release_env.yml ./
 RUN micromamba env update -n g4rt_base -f release_env.yml && \
-	micromamba clean --all --yes
+	micromamba clean --all --yes	&& \
+	rm -rf /root/.local/share/mamba/pkgs/*
 
 
-RUN mkdir bin/
+RUN mkdir -p  bin/ output/ /mnt/data jobs/ submodules/
 
 COPY --from=builder /opt/d3df_g4rt/build/app/g4rt /opt/d3df_g4rt/build/app/dcm2dat /opt/d3df_g4rt/build/app/tld bin/
-
-RUN mkdir -p output/ data/mnt jobs/ submodules/
-
 COPY data/ data/
 COPY submodules/ submodules/
 
@@ -72,9 +74,13 @@ ENTRYPOINT ["micromamba", "run", "-n", "g4rt_base", "bin/g4rt"]
 
 
 #development image
-FROM build-dependencies AS development
+FROM base AS development
 
+COPY g4rt_env.yml ./ 
 RUN mkdir workspace/
+RUN micromamba env update -n g4rt_base -f g4rt_env.yml && \
+	micromamba clean --all --yes	&& \
+	rm -rf /root/.local/share/mamba/pkgs/*
 
 CMD ["bash"]
 
