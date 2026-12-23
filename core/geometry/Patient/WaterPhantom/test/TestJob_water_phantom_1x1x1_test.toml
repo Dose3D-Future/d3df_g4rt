@@ -1,0 +1,22 @@
+[RunSvc]
+BeamType = "None"
+JobName = "water phantom construction test"
+LogConfigFile = "/data/config/tests_logger.toml"
+
+[WaterPhantom_Detector]
+Voxelization = [1,1,1] # Number of cels in every direction
+Size = [40.0,40.0,40.0]
+Medium = "G4_WATER"
+
+[PatientGeometry]
+Type = "WaterPhantom"
+EnviromentMedium = "Usr_G4AIR20C"
+EnviromentSizeX = 0.1
+EnviromentSizeY = 0.1
+EnviromentSizeZ = 0.1
+
+[WaterPhantom_Scoring]
+FullVolume = true
+FarmerDoseCalibration = true
+
+

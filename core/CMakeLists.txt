@@ -81,6 +81,7 @@ file(GLOB_RECURSE SOURCES ${PROJECT_SOURCE_DIR}/action/*.cc
         ${PROJECT_SOURCE_DIR}/physics/*.cc
         ${PROJECT_SOURCE_DIR}/geometry/*.cc
         ${PROJECT_SOURCE_DIR}/services/*.cc
+        ${PROJECT_SOURCE_DIR}/services/*.cpp
         ${PROJECT_SOURCE_DIR}/utilities/*.cc)
 
 list(FILTER SOURCES EXCLUDE REGEX ".*/test/.*\\.cc$")
@@ -95,9 +96,36 @@ set(${PROJECT_NAME}_INCLUDE_DIRS ${HEADERS_DIR} CACHE INTERNAL "${PROJECT_NAME}:
 
 
 #---------------Tests-------------------------------------------------------------
+enable_testing()
 
-# Services utility tests
-set(TESTNAME ServicesTest)
-add_executable(${TESTNAME} ${PROJECT_SOURCE_DIR}/services/test/ServicesTest.cc)
-target_link_libraries(${TESTNAME} Core gtest gtest_main dl)
-gtest_discover_tests(${TESTNAME})
+function(add_gtest target_name source_path)
+  cmake_parse_arguments(ARG "" "LABELS;ENV_MOD" "" ${ARGN})
+  add_executable(${target_name} ${source_path})
+  target_link_libraries(${target_name} PRIVATE ${ARG_UNPARSED_ARGUMENTS} GTest::gtest GTest::gtest_main)
+
+  set(_props "")
+  if(ARG_LABELS)
+    list(APPEND _props LABELS ${ARG_LABELS})
+  endif()
+  if(ARG_ENV_MOD)
+    list(APPEND _props ENVIRONMENT_MODIFICATION ${ARG_ENV_MOD})
+  endif()
+
+  if(_props)
+    gtest_discover_tests(${target_name} PROPERTIES ${_props})
+  else()
+    gtest_discover_tests(${target_name})
+  endif()
+endfunction()
+
+add_gtest(ServicesTest ${PROJECT_SOURCE_DIR}/services/test/ServicesTest.cc
+  Core dl
+)
+
+add_gtest(
+  WaterPhantomTest
+  ${PROJECT_SOURCE_DIR}/geometry/Patient/WaterPhantom/test/WaterPhantomTest.cc
+  Core dl
+  LABELS "integration"
+  ENV_MOD "PYTHONPATH=path_list_prepend:${PROJECT_SOURCE_DIR}/utilities/python"
+)

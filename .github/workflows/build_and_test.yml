@@ -91,5 +91,10 @@ jobs:
       - name: Build
         run: cmake --build build --parallel $(nproc)
 
-      - name: Test
-        run: ctest --test-dir build --output-on-failure --parallel 8
+      - name: Run unit tests
+        run: ctest --test-dir build -LE integration --output-on-failure --parallel 8
+
+      - name: Run integration tests
+        run: ctest --test-dir build -L integration --output-on-failure
+        # In future it is best to create a matrix action, because Geant4/ROOT/ConfigSvc
+        # global stores and output directories are shared per process (parallel ctest collides).
