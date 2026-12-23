@@ -19,14 +19,6 @@ data/*
 build/
 build-vscode/
 output/
-core/utilities/python/__pycache__
+__pycache__/
 output/*
 out/*
-jobs/test/*
-
-# To prevent tracking of all directores named "Test" created on testing propouses.
-**/Test
-**/test
-# To track /testbeam calatogue
-!**/test[aaaa-zzzz]
-# 

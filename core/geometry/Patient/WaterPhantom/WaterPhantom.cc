@@ -151,9 +151,12 @@ void WaterPhantom::ConstructSensitiveDetector() {
   if (m_patientSD.Get() == 0) {
     // TODO: To be veryfied
     auto centre = GetPhysicalVolume()->GetTranslation();
-    centre += GetParentPtr()->GetPhysicalVolume()->GetTranslation();
+    if (auto* parent = GetParentPtr()) {
+      if (auto* parentPV = parent->GetPhysicalVolume()) {
+        centre += parentPV->GetTranslation();
+      }
+    }
     m_patientSD.Put(new WaterPhantomSD("PhantomSD", centre));
-
   }
 }
 

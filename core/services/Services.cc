@@ -261,8 +261,8 @@ bool svc::readCsv(const std::string &fname, std::map<std::string, std::vector<do
       if (line.length() > 0 && line.at(0) != '#') {
         std::size_t lcomm = line.find('#');
         // comments at the end of the line (?)
-        unsigned end = lcomm != std::string::npos ? lcomm - 1 : line.length();
-        line = line.substr(0, end - 1);
+        unsigned end = lcomm != std::string::npos ? lcomm : line.length();
+        line = line.substr(0, end);
 
         if (!isInitialized) {
           size_t n = std::count(line.begin(), line.end(), ',');

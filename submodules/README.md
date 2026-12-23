@@ -23,8 +23,8 @@ That will create or update a file called `.gitmodules`:
 
 
 ```bash
-[submodule "submodules/g4rtd3df-patients"]
-    path = submodules/g4rtd3df-patients
+[submodule "submodules/d3df-patients"]
+    path = submodules/d3df-patients
     url  = git@github.com:Dose3D-Future/d3df-patients.git
 ````
 

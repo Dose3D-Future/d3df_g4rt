@@ -2,7 +2,6 @@
 title = "G4RT Documentation"
 authors = ["Dose3D Team"]
 language = "en"
-multilingual = false
 src = "."
 
 [build]
@@ -14,8 +13,6 @@ extra-watch-dirs = ["./core", "./data", "./docs", "./externals", "./submodules"]
 default-theme = "light"
 preferred-dark-theme = "navy"
 git-repository-url = "https://github.com/dose3d/g4rt"
-git-repository-icon = "fa-github"
-favicon = "favicon.ico"
 additional-css = ["externals/theme/custom.css"]
 additional-js = ["externals/theme/custom.js"]
 
@@ -24,12 +21,6 @@ enable = true
 
 [output.html.fold]
 enable = true
-
-[preprocessor.admonish]
-command = "mdbook-admonish"
-
-[preprocessor.toc]
-command = "mdbook-toc"
 
 [preprocessor.mermaid]
 command = "mdbook-mermaid"

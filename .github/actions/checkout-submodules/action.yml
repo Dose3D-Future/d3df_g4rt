@@ -1,0 +1,42 @@
+name: Checkout with private submodules
+description: Checks out repository and initializes recursive submodules via GitHub App token.
+
+inputs:
+  app-client-id:
+    required: true
+  app-private-key:
+    required: true
+  owner:
+    default: Dose3D-Future
+  repositories:
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Generate GitHub App token
+      id: app-token
+      uses: actions/create-github-app-token@v3
+      with:
+        client-id: ${{ inputs.app-client-id }}
+        private-key: ${{ inputs.app-private-key }}
+        owner: ${{ inputs.owner }}
+        repositories: ${{ inputs.repositories }}
+
+    - name: Configure Git authentication and update submodules
+      shell: bash
+      env:
+        APP_TOKEN: ${{ steps.app-token.outputs.token }}
+      run: |
+        git config --global \
+          url."https://x-access-token:${APP_TOKEN}@github.com/".insteadOf \
+          "git@github.com:"
+        git config --global --add \
+          url."https://x-access-token:${APP_TOKEN}@github.com/".insteadOf \
+          "ssh://git@github.com/"
+        git submodule sync --recursive
+        git submodule update --init --recursive
+
+    - name: Verify submodules
+      shell: bash
+      run: git submodule status --recursive
