@@ -25,3 +25,10 @@ ctest
 
 ## Run the g4rt application
 See [run_g4rt.md](docs/run_g4rt.md)
+
+## Validate TOML job configuration
+Before running a simulation (or in CI), you can validate any `.toml` job file against [config.schema.json](data/schema/config.schema.json):
+```bash
+python core/utilities/python/validate_toml.py jobs/examples/d3df_example.toml
+```
+All schema and cross-service errors are collected and reported together. `g4rt` also runs this validation automatically before starting when `-t <file.toml>` is passed.
