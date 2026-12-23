@@ -109,7 +109,7 @@ Simulation results and logs are written to the directory specified by `--OutputD
 
 ## 📃 License
 
-MIT License. See [LICENSE](../LICENSE) file for details.
+MIT License. See [LICENSE](LICENSE) file for details.
 
 ### ☢️ Geant4 Notice
 

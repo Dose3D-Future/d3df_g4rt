@@ -12,6 +12,7 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,45 +22,21 @@ jobs:
         shell: bash -el {0}
 
     steps:
-      - name: Generate GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          client-id: ${{ vars.D3DF_G4RT_APP_CLIENT_ID }}
-          private-key: ${{ secrets.D3DF_G4RT_APP_PRIVATE_KEY }}
-          owner: Dose3D-Future
-          repositories: |
-            d3df_g4rt
-            d3df-patients
-            d3df_nn3dsr
-
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: false
           persist-credentials: true
-          token: ${{ steps.app-token.outputs.token }}
 
-      - name: Configure Git authentication
-        run: |
-          git config --global \
-            url."https://x-access-token:${APP_TOKEN}@github.com/".insteadOf \
-            "git@github.com:"
-
-          git config --global --add \
-            url."https://x-access-token:${APP_TOKEN}@github.com/".insteadOf \
-            "ssh://git@github.com/"
-        env:
-          APP_TOKEN: ${{ steps.app-token.outputs.token }}
-
-      - name: Update submodules
-        run: |
-          git submodule sync --recursive
-          git submodule update --init --recursive
-
-      - name: Verify submodules
-        run: |
-          git submodule status --recursive
+      - name: Checkout submodules via GitHub App
+        uses: ./.github/actions/checkout-submodules
+        with:
+          app-client-id: ${{ vars.D3DF_G4RT_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.D3DF_G4RT_APP_PRIVATE_KEY }}
+          repositories: |
+            d3df_g4rt
+            d3df-patients
+            d3df_nn3dsr
 
       - name: Cache Conda packages
         uses: actions/cache@v4
