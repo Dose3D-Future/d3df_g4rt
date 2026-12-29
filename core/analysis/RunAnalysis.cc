@@ -15,6 +15,10 @@
   #include "G4MTRunManager.hh"
 #endif
 #include "PatientGeometry.hh"
+#include "IO.hh"
+#include <filesystem>
+#include <string>
+#include <vector>
 #include <pybind11/embed.h>
 #include <pybind11/stl.h>
 
@@ -116,7 +120,19 @@ void RunAnalysis::EndOfRun(const G4Run* runPtr){
 
     auto planDatFile = m_current_cp->GetPlanFile();
     auto planName = m_current_cp->GetPlanName();
-    DataAugmentation(outputDir+"/"+planName+"_ct_dose.csv",planDatFile,outputDir+"/augm");
-    Mask2Matrix(outputDir+"/augm");
+    const auto augmDir = outputDir+"/augm";
+    const auto augmInputDir = augmDir+"/input";
+    DataAugmentation(outputDir+"/"+planName+"_ct_dose.csv",planDatFile,augmDir);
+
+    // Same layout as the main output: MLC files and masks in the input/ subdirectory
+    IO::CreateDirIfNotExits(augmInputDir);
+    std::vector<std::string> augmMlcFiles;
+    for(const auto& entry : std::filesystem::directory_iterator(augmDir))
+        if(entry.is_regular_file() && entry.path().extension()==".dat")
+            augmMlcFiles.emplace_back(entry.path().string());
+    for(const auto& file : augmMlcFiles)
+        IO::MoveFile(augmInputDir,file);
+
+    Mask2Matrix(augmInputDir);
 
 }
