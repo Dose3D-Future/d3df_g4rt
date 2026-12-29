@@ -33,8 +33,6 @@ def write_rtdose(dicom_metadata: Dataset, grid_meta: dict, dose_grid, output_fil
         file_meta.ImplementationClassUID = pydicom.uid.PYDICOM_IMPLEMENTATION_UID
 
     ds.file_meta = file_meta
-    ds.is_little_endian = True
-    ds.is_implicit_VR = False
 
     # --- SOP Instance / Class ---
     ds.SOPClassUID = file_meta.MediaStorageSOPClassUID

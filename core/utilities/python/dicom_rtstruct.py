@@ -236,8 +236,6 @@ class RtStructSvc:
         ext_obs.ROIInterpreter = ""
         ds.RTROIObservationsSequence.append(ext_obs)
 
-        ds.is_little_endian = True
-        ds.is_implicit_VR = True
         pydicom.dataset.validate_file_meta(ds.file_meta, enforce_standard=True)
-        ds.save_as(out_full_path, write_like_original=False)
+        ds.save_as(out_full_path, enforce_file_format=True)
         print(f"Successfully saved RT-Struct to: {out_full_path}")

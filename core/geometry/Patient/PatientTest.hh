@@ -11,6 +11,10 @@
 
 class PatientTest : public ::testing::Test {
 protected:
+    static void SetUpTestSuite() {
+        static py::scoped_interpreter guard{};
+        (void)guard;
+    }
     void SvcSetup(const std::string& toml_file) {
         auto configSvc = Service<ConfigSvc>();  // initialize ConfigSvc for TOML parsing
         auto runSvc = Service<RunSvc>();        // get RunSvc for general App run configuration

@@ -1,6 +1,6 @@
 ## Preparing the environment based on CVMFS
 
-1) WSL instalation, see [docs/Ubuntu-CVMFS.md](Ubuntu-CVMFS.md)
+1) WSL instalation, see [docs/Ubuntu-CVMFS.md](Ubuntu-CVMFS_work_in_progress.md)
 
 2) It's assumed the following is installed in localhost
 ```
