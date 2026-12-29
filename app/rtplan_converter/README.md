@@ -30,9 +30,9 @@ With `--fieldCentre true`, the converter calculates the geometric centroid of
 the open field. The field is treated as a union of rectangular leaf apertures,
 so irregular fields are weighted by their actual open area.
 
-The target centroid is randomized independently in both axes within
-`[-30, +30] mm`. This introduces small positional variation while keeping the
-field close to `(0, 0)`.
+The converter samples each target centroid coordinate independently within
+`[-30, +30] mm` by default. For example, `--fieldCentre true --maxCentreOffset 10`
+sets the range to `[-10, +10] mm` on each axis.
 
 - Along the leaf-travel axis, all endpoints are translated continuously and
   the randomized target is reached exactly.
@@ -55,6 +55,7 @@ Field geometric centre [mm]: -7.5,12.34
 | `--File`, `-f` | Input DICOM RT Plan file (required) |
 | `--OutputDir`, `-o` | Existing output directory (required) |
 | `--fieldCentre` | Enable randomized geometric centering |
+| `--maxCentreOffset MM` | Maximum absolute target coordinate per axis in mm (non-negative, default 30) |
 | `--nBeams`, `-b` | Limit the number of processed beams |
 | `--nCtrlPts`, `-c` | Limit control points per beam |
 | `--nParticles` | Particle count written to each output plan |

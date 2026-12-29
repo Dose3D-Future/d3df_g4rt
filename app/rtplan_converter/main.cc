@@ -64,8 +64,10 @@ int main(int argc, const char *argv[]) {
         ("nParticles", "Number of particles to be set in the plan (default value 1e3)", cxxopts::value<int>()->default_value("1000"), "N")
         ("f,File", "Specify RT-Plan file", cxxopts::value<std::string>(), "FILE")
         ("fieldCentre",
-         "Move the open-field centroid to a random point within +/-30 mm",
+         "Move the open-field centroid to a random point",
          cxxopts::value<bool>()->default_value("false"))
+        ("maxCentreOffset", "Maximum absolute target coordinate per axis for --fieldCentre (mm)",
+         cxxopts::value<G4double>()->default_value("30"), "MM")
         ("o,OutputDir", "Specify output directory", cxxopts::value<std::string>(), "PATH")
         ("fieldConstrain", "Input pair ([mm] in format: value1,value2)", cxxopts::value<std::string>());
         ;
@@ -130,10 +132,13 @@ int main(int argc, const char *argv[]) {
       auto fieldCentre = cmdopts["fieldCentre"].as<bool>();
       int nParticles = cmdopts["nParticles"].as<int>();
 
-      // When field centralization is enabled, the target centroid is sampled
-      // independently for both axes. This keeps the converted plans varied,
-      // while guaranteeing that neither centroid coordinate exceeds 30 mm.
-      constexpr G4double max_centre_offset = 30.0; // mm
+      const auto max_centre_offset = cmdopts["maxCentreOffset"].as<G4double>();
+      if (!std::isfinite(max_centre_offset) || max_centre_offset < 0) {
+        std::cerr << "--maxCentreOffset must be a finite, non-negative value in mm.\n";
+        return EXIT_FAILURE;
+      }
+
+      // Sample the target centroid independently for each axis.
       std::mt19937 centre_rng(std::random_device{}());
       std::uniform_real_distribution<G4double> centre_distribution(
           -max_centre_offset, max_centre_offset);
