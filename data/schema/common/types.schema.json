@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "vec3_float": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "vec2_int": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "vec3_int": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "g4_material": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Material name from the Geant4 NIST database (G4_*) or locally defined (Usr_*)."
+    },
+    "path": {
+      "type": "string",
+      "description": "File or directory path."
+    }
+  }
+}

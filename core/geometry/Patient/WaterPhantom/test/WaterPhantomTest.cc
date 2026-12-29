@@ -4,7 +4,7 @@
 
 // [WIP] Test Water Phantom
 TEST_F(PatientTest, WaterPhantom){
-    auto toml_file = m_projectPath + "/WaterPhantom/test/water_phantom_1x1x1_test.toml";
+    auto toml_file = m_projectPath + "/WaterPhantom/test/TestJob_water_phantom_1x1x1_test.toml";
     SvcSetup(toml_file);
     auto world = WorldSetup();
     auto patient = new WaterPhantom();
@@ -21,7 +21,7 @@ TEST_F(PatientTest, WaterPhantom){
 
 // [WIP] Test water phantom Sensitive Detector Scoring
 TEST_F(PatientTest, WaterPhantomScoring){
-     auto toml_file = m_projectPath + "/WaterPhantom/test/water_phantom_1x1x1_test.toml";
+     auto toml_file = m_projectPath + "/WaterPhantom/test/TestJob_water_phantom_1x1x1_test.toml";
      SvcSetup(toml_file);
      auto world = WorldSetup();
      auto patient = new WaterPhantom();

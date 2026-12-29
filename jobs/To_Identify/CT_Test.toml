@@ -60,4 +60,4 @@ Gantry_Angle_Per_Control_Point = [45.0]
 Particle_Counter_Per_Control_Point = [2e3]
 
 [LogSvc_D3DCell]
-LogLevel = "debug"
+LogLevel = "DEBUG"
