@@ -51,6 +51,7 @@ void CsvRunAnalysis::WriteDoseToCsv(const G4Run* runPtr){
             auto& data = scoring.second;
             auto type_str = svc::tolower(Scoring::to_string(scoring_type));
             auto coll_str = svc::tolower(scoring_map.first);
+            if (coll_str == "d3ddetector") coll_str = "d3d"; // output filename convention
             auto file = cp->GetOutputFileName()+"_"+coll_str+"_"+type_str+".csv";
             std::ofstream c_outFile;
             c_outFile.open(file.c_str(), std::ios::out);
