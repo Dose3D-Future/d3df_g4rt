@@ -177,7 +177,8 @@ void IO::MoveFile(const std::string &dest_dir_path, const std::string &file_path
 
 /////////////////////////////////////////////////////////////////////////////////////////
 void IO::CopyFile(const std::string &dest_dir_path,
-                  const std::string &src_file_path) {
+                  const std::string &src_file_path,
+                  const std::string &dest_file_name) {
   fs::path src = src_file_path;
   fs::path dest_dir = dest_dir_path;
 
@@ -191,7 +192,7 @@ void IO::CopyFile(const std::string &dest_dir_path,
     fs::create_directories(dest_dir);
   }
 
-  fs::path dest = dest_dir / src.filename();
+  fs::path dest = dest_dir / (dest_file_name.empty() ? src.filename() : fs::path(dest_file_name));
 
   std::cout << "[INFO]:: Copy file:\n"
                "[INFO]:: " << src << "\n"

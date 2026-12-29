@@ -4,6 +4,7 @@
 #include <pybind11/embed.h>
 #include <pybind11/stl.h>
 #include "IO.hh"
+#include <filesystem>
 
 namespace py = pybind11;
 using namespace py::literals;
@@ -82,7 +83,16 @@ void CsvRunAnalysis::WriteFieldMaskToCsv(const G4Run* runPtr){
     const auto& planFile = cp->GetPlanFile();
     const auto& simInputDirData = cp->GetPlanOutputDir()+"/input";
     IO::CreateDirIfNotExits(simInputDirData);
-    IO::CopyFile(simInputDirData,planFile);
+    // Output filename convention: <plan>_mlc.dat
+    const auto planPath = std::filesystem::path(planFile);
+    auto planFileName = planPath.filename().string();
+    const std::string mlcSuffix = "_mlc";
+    const auto planStem = planPath.stem().string();
+    const bool hasMlcSuffix = planStem.size()>=mlcSuffix.size()
+        && planStem.compare(planStem.size()-mlcSuffix.size(),mlcSuffix.size(),mlcSuffix)==0;
+    if(planPath.extension()==".dat" && !hasMlcSuffix)
+        planFileName = planStem+mlcSuffix+".dat";
+    IO::CopyFile(simInputDirData,planFile,planFileName);
 
     auto data_types = cp->DataTypes();
     for(const auto& type : data_types){
