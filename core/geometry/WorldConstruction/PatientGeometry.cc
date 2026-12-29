@@ -579,7 +579,7 @@ void PatientGeometry::ExportToDicomCT(const std::string& path_to_output_dir) con
 ///   for every CT centre contained in the source voxel.
 ///     - Complexity: O(1) average lookup per CT voxel.
 ///     - Yields precise, local mapping alongside structural IDs (IdX, IdY, IdZ)
-///       and scaling factors (FSF, ASF).
+///       and scaling factors (GAM, ASF).
 /// - Cell Lookup (Shape-Independent, O(1) per CT voxel):
 ///   Uses `VoxelSetDescriptor` from `GeoSvc::GetCellsDescriptors(VoxelSelection::All)` (the
 ///   same descriptor mechanism used for RT-Struct generation) to map every
@@ -734,7 +734,7 @@ void PatientGeometry::ExportDoseToCsvCT(const G4Run* runPtr) const {
     std::ofstream doseFile(doseFileAbsPath);
 
     std::string header =
-        "X [mm],Y [mm],Z [mm],IdX,IdY,IdZ,Material [HU],Dose Cell [Gy],Dose Voxel [Gy],FSF,ASF";
+        "X [mm],Y [mm],Z [mm],IdX,IdY,IdZ,Material [HU],Dose Cell [Gy],Dose Voxel [Gy],GAM,ASF";
     doseFile << header << "\n";
 
     // =====================================================

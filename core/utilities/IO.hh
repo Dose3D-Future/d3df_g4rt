@@ -65,7 +65,8 @@ class IO {
   static void MoveFile(const std::string &dest_dir_path, const std::string &file_path);
 
   ///
-  static void CopyFile(const std::string &dest_dir_path, const std::string &src_file_path);
+  static void CopyFile(const std::string &dest_dir_path, const std::string &src_file_path,
+                       const std::string &dest_file_name = ""); // empty: keep the source file name
 
 };
 

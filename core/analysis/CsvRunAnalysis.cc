@@ -4,6 +4,7 @@
 #include <pybind11/embed.h>
 #include <pybind11/stl.h>
 #include "IO.hh"
+#include <filesystem>
 
 namespace py = pybind11;
 using namespace py::literals;
@@ -31,10 +32,10 @@ void CsvRunAnalysis::WriteDoseToCsv(const G4Run* runPtr){
         auto dose = hit.GetDose();
         auto fsf = hit.GetFieldScalingFactor();
         auto asf = hit.GetAngleScalingFactor();
-        file <<label<<"," <<cxId<<","<<cyId<<","<<czId;
+        file <<volume_centre.getX()<<","<<volume_centre.getY()<<","<<volume_centre.getZ();
+        file <<","<<label<<"," <<cxId<<","<<cyId<<","<<czId;
         if(voxelised)
             file <<","<<vxId<<","<<vyId<<","<<vzId;
-        file <<","<<volume_centre.getX()<<","<<volume_centre.getY()<<","<<volume_centre.getZ();
         file <<","<<dose<<","<< fsf << ","<< asf << std::endl;
     };
 
@@ -52,15 +53,13 @@ void CsvRunAnalysis::WriteDoseToCsv(const G4Run* runPtr){
             auto type_str = svc::tolower(Scoring::to_string(scoring_type));
             auto coll_str = svc::tolower(scoring_map.first);
             auto file = cp->GetOutputFileName()+"_"+coll_str+"_"+type_str+".csv";
+            if (coll_str == "d3ddetector") // output filename convention: *_d3d_dose.csv, *_d3d_voxel_dose.csv
+                file = cp->GetOutputFileName()+(scoring_type==Scoring::Type::Voxel ? "_d3d_voxel_dose.csv" : "_d3d_dose.csv");
             std::ofstream c_outFile;
             c_outFile.open(file.c_str(), std::ios::out);
-            // Control Point Meta data:
-            c_outFile << "# FieldArea: " + std::to_string(cp->GetRun()->GetBeamMaskArea()) << std::endl;
-            auto beam_grav_centre = cp->GetRun()->GetBeamMaskeGravCentre();
-            c_outFile << "# FieldGravCentre: "+std::to_string(beam_grav_centre.first)+","+std::to_string (beam_grav_centre.second) << std::endl;
-            std::string header = "Label,Cell IdX,Cell IdY,Cell IdZ,X [mm],Y [mm],Z [mm],Dose [Gy],FieldScalingFactor,AngleScalingFactor";
+            std::string header = "X [mm],Y [mm],Z [mm],Label,IdX,IdY,IdZ,Dose Cell [Gy],GAM,ASF";
             if(scoring_type==Scoring::Type::Voxel)
-                header = "Label,Cell IdX,Cell IdY,Cell IdZ,Voxel IdX,Voxel IdY,Voxel IdZ,X [mm],Y [mm],Z [mm],Dose [Gy],FieldScalingFactor,AngleScalingFactor";
+                header = "X [mm],Y [mm],Z [mm],Label,IdX,IdY,IdZ,vIdX,vIdY,vIdZ,Dose Voxel [Gy],GAM,ASF";
             c_outFile << header << std::endl;
             for(auto& scoring : data){
                 writeVolumeHitDataRaw(c_outFile, scoring.second, scoring_type==Scoring::Type::Voxel);
@@ -81,7 +80,16 @@ void CsvRunAnalysis::WriteFieldMaskToCsv(const G4Run* runPtr){
     const auto& planFile = cp->GetPlanFile();
     const auto& simInputDirData = cp->GetPlanOutputDir()+"/input";
     IO::CreateDirIfNotExits(simInputDirData);
-    IO::CopyFile(simInputDirData,planFile);
+    // Output filename convention: <plan>_mlc.dat
+    const auto planPath = std::filesystem::path(planFile);
+    auto planFileName = planPath.filename().string();
+    const std::string mlcSuffix = "_mlc";
+    const auto planStem = planPath.stem().string();
+    const bool hasMlcSuffix = planStem.size()>=mlcSuffix.size()
+        && planStem.compare(planStem.size()-mlcSuffix.size(),mlcSuffix.size(),mlcSuffix)==0;
+    if(planPath.extension()==".dat" && !hasMlcSuffix)
+        planFileName = planStem+mlcSuffix+".dat";
+    IO::CopyFile(simInputDirData,planFile,planFileName);
 
     auto data_types = cp->DataTypes();
     for(const auto& type : data_types){
